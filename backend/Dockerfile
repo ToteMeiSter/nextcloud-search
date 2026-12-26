@@ -291,8 +291,8 @@ RUN apt-get update \
 # installed size 3722.0 kB. Same pattern as the six above: offered, not a
 # default, proven by its own --list-langs check below.
 #
-# rus joined them in 2026-12 (the Russian language request, the fork's first
-# language addition). Verified on 2026-12-26 against packages.debian.org/trixie:
+# rus joined them in 2026-12 (the Russian language request). Verified on
+# 2026-12-26 against packages.debian.org/trixie:
 # version 1:4.1.0-2, component main, Architecture: all, source package
 # tesseract-lang, download 1243.9 kB, installed size 3787.0 kB. Same pattern as
 # the ten above: offered, not a default, proven by its own --list-langs check
