@@ -955,7 +955,7 @@ def test_asking_for_the_status_does_not_load_the_engine(
     # T-07-04. This page polls every few seconds while an admin has it open, so
     # a status answer that loaded the engine on the way would be the loading
     # trigger of a container nobody is searching on, and it would report the
-    # 118 MB it caused itself.
+    # 312 MB it caused itself.
     _model_directory(tmp_path, monkeypatch, complete=True)
     before = load_count()
 

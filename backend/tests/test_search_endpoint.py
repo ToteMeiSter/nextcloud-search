@@ -681,7 +681,7 @@ def warm_ground(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pat
     """A model directory with the two file names, a fresh holder, no stale marker.
 
     The stand-ins replace the two functions that read the artifacts, so a warm
-    run walks the real path of the holder and pays none of the 118 MB. The
+    run walks the real path of the holder and pays none of the 312 MB. The
     marker is a module global and a fact about this process, so it is cleared
     on both sides: a marker that outlives its case makes the order the suite
     happens to run in readable off an answer.
@@ -802,7 +802,7 @@ def test_a_one_word_search_orders_no_warm_run(
     warm_ground: Path,
 ) -> None:
     # The one term rule builds no vector half, so nobody was refused a load and
-    # nothing is owed. A warm run per one word keystroke would pay 118 MB for a
+    # nothing is owed. A warm run per one word keystroke would pay 312 MB for a
     # search that never asks the model anything.
     assert warm_ground.is_dir()
     _release(monkeypatch, "0")
@@ -889,7 +889,7 @@ def test_ten_searches_in_a_row_do_not_pay_for_ten_loads(
     seconds: str,
 ) -> None:
     # T-14-28 and T-23-01 in a counter: a search load that started a run per
-    # request would turn every keystroke of the unified search into 118 MB of
+    # request would turn every keystroke of the unified search into 312 MB of
     # work. Measured as a difference of the load counter, never as a byte and
     # never as a failure count. The test client runs the background task of
     # each response before post returns, so no waiting loop is needed.

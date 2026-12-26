@@ -3212,8 +3212,19 @@ PHP_TREE_HASH_TODAY = "bdef3ea91af541b13625ac97a9150b4f3ed07d8de760d54f6724f829b
 # The recipe over the working tree gave 9af19b73, and the independent pipeline of find, sort,
 # sed (CRLF to LF) and sha256sum over the same tree gave 9af19b73 as well; the recipe over
 # e393e565, the last commit before this change, gave 41604aec with 83 files (positive control).
+#
+# Moved on 2026-12-26 by the model decision (card 6646-2): the embedding model moves from
+# intfloat/multilingual-e5-small to granite-embedding-311m-multilingual-r2 - embed/model.py
+# (prefix constants, DIMENSIONS, first token pooling), store/vectors.py (EMBEDDING_DIMENSIONS,
+# EMBEDDING_MODEL, the width migration), store/vectors.sql, config.py (256 token window),
+# embed/weights.py, embed/bench.py, embed/model_probe.py and the comment numbers of the memory
+# figures across embed/, index/, api/ and worker/. No file came or went, so PACKAGE_FILES_TODAY
+# stays at 83. The recipe over the working tree gave a5da523c; the recipe over git archive of
+# 4010cbe0 (v1.7.2), the last commit before this change, gave 9af19b73 with 83 files (positive
+# control). The reformat of the new docstrings (ruff format) moved the figure once more
+# on the same day: the recipe over the working tree then gave 10d98d62.
 PACKAGE_FILES_TODAY = 83
-PACKAGE_TREE_HASH_TODAY = "9af19b73398c14224c616db324c4f498302b66af44dce7060da6e6d7ab5449df"
+PACKAGE_TREE_HASH_TODAY = "10d98d6205be146172cada5d87f2a184fca1c5eecf47763990134c33012a5313"
 
 # The raw reading of the run, so that the constant above cannot drift away from
 # the file it was read out of.

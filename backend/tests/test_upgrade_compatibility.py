@@ -376,17 +376,23 @@ def test_an_index_built_by_this_code_carries_the_marks_of_v1_5() -> None:
 GOLD_VECTOR_MARK_V1_3 = "multilingual-e5-small/int8/384/1024"
 
 
-def test_the_vector_mark_of_an_int8_build_is_the_mark_of_v1_3() -> None:
-    """The int8 build writes byte for byte what 1.3.x wrote (MOD-01).
+def test_the_vector_mark_of_the_granite_build_moves_off_the_v1_3_mark() -> None:
+    """The model decision of 26.12.2026 moves the mark on purpose.
 
-    Since 1.4 the mark can carry the precision of the model weights, and int8 is
-    spelled by absence precisely so that this value does not move. **A red test
-    here is a question for the owner and not a repair:** any difference makes
-    the poller answer a drift on every existing installation, which empties the
-    vector stock and embeds it again, in the order of five hours per box.
+    The stock model of every release up to 1.7.x was multilingual-e5-small, and
+    MOD-01 held for it: an int8 build wrote byte for byte what 1.3.x wrote, so
+    an upgrade read no drift and re-embedded nothing. The shipped model is now
+    granite-embedding-311m-multilingual-r2, whose vectors are not comparable
+    with the stock - so the mark has to move, and the drift it produces is the
+    migration: the poller answers it with a full re-embed, and vectors.py drops
+    a foreign width column before the first write. **The reverse is now the
+    defect:** an int8 build that still wrote the 1.3.x mark would claim vectors
+    it does not hold.
     """
-    assert embedding_mark(EMBEDDING_MODEL, tokens=1024, weights=WEIGHTS_INT8) == "multilingual-e5-small/int8/384/1024"
-    assert embedding_mark(EMBEDDING_MODEL, tokens=1024, weights=WEIGHTS_INT8) == GOLD_VECTOR_MARK_V1_3
+    assert embedding_mark(EMBEDDING_MODEL, tokens=1024, weights=WEIGHTS_INT8) == (
+        "granite-embedding-311m-multilingual-r2/int8/768/1024"
+    )
+    assert embedding_mark(EMBEDDING_MODEL, tokens=1024, weights=WEIGHTS_INT8) != GOLD_VECTOR_MARK_V1_3
 
 
 def test_the_schema_mark_moved_by_exactly_one_step() -> None:

@@ -1,7 +1,7 @@
 """Two proofs that only the built image can give, run as a plain script.
 
 Not named ``test_*`` on purpose: pytest must not collect it. Both steps build a
-volume, and the offline one needs the 118 MB model that exists in the image and
+volume, and the offline one needs the 312 MB model that exists in the image and
 on no development machine. The file still lives under ``tests`` because that is
 the directory ``.github/workflows/docker.yml`` bind mounts into the container,
 the same way ``test_vec_extension_probe.py`` travels in.

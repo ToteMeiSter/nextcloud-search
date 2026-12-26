@@ -5,7 +5,7 @@ on, and it lives outside ``src/`` where no ordinary test reaches it. Three of it
 promises are mechanical, so they are checked here rather than remembered.
 
 * **It agrees with the store instead of rebuilding it.** The stock ranks under
-  ``vec_distance_l2`` over an ``int8[384]`` column, and the tool computes the
+  ``vec_distance_l2`` over the ``int8[768]`` column, and the tool computes the
   same number in this process. The case below puts known vectors into a real
   :class:`~findling.store.vectors.VectorStore`, lets ``nearest`` answer and
   compares. This is the case that goes red the day somebody rebuilds the metric

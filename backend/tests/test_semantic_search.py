@@ -30,7 +30,7 @@ the page still carries no total.
 repository: a stand-in would answer every question except whether the pieces
 are wired together. The model is the one stand-in, for the reason test_ocr.py
 splits on as well: the artifact does not exist on a development machine, and a
-384 byte vector is raw bytes to the store either way.
+768 byte vector is raw bytes to the store either way.
 """
 
 from __future__ import annotations

@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from test_embedding_track import MARK_OF_V1_3
 from test_measurement_scripts import V13_RUN_DIR, a_boxless_run
 from test_upgrade_compatibility import GOLD_V1_3
 
@@ -830,15 +831,16 @@ def test_the_run_plan_e1_holds_the_constants_of_the_code_and_of_the_run_script()
     """E1 is read out of the code when written; the gate of 00-lauf.sh hands the same pairs to 90e.
 
     When written, and the trip has run since: section 3 of 00-ablauf.md forbids
-    adapting the expectation after the measurement. So the one constant the code
-    moved after the trip, SCHEMA_VERSION (2 -> 3 in plan 30-04, body_cs), is read
-    from GOLD_V1_3, the witness of the schema the v1.3 code carried, and not from
-    the code. The other constants did not move and are still read from the code.
+    adapting the expectation after the measurement. So the constants the code
+    moved after the trip are read from their witnesses, not from the code:
+    SCHEMA_VERSION (2 -> 3 in plan 30-04, body_cs) from GOLD_V1_3, and the
+    embedding mark (the model decision of 26.12.2026, card 6646-2) from
+    MARK_OF_V1_3. The other constants did not move and are still read from the
+    code.
     """
-    from findling.config import EMBED_TOKEN_CAP, INDEX_VERSION
+    from findling.config import INDEX_VERSION
     from findling.index.analyzer import ANALYZER_VERSION
     from findling.index.open import TANTIVY_VERSION
-    from findling.store.vectors import EMBEDDING_MODEL, WEIGHTS_INT8, embedding_mark
 
     section = plan_sections()["## 3. Die Erwartung, vorher aufgeschrieben"]
     e1 = section[section.index("- **E1,") : section.index("- **E2,")]
@@ -848,7 +850,11 @@ def test_the_run_plan_e1_holds_the_constants_of_the_code_and_of_the_run_script()
         f"store_schema_version={V13_SCHEMA_VERSION}",
         f"schema_version={V13_SCHEMA_VERSION}",
         f"tantivy_version={TANTIVY_VERSION}",
-        f"embedding_version={embedding_mark(EMBEDDING_MODEL, tokens=EMBED_TOKEN_CAP, weights=WEIGHTS_INT8)}",
+        # The embedding mark moved twice after the trip: SCHEMA_VERSION style,
+        # it is read from MARK_OF_V1_3, the witness of the mark the v1.3 code
+        # and the run script carried, not from the code (the second move is the
+        # model decision of 26.12.2026, card 6646-2).
+        f"embedding_version={MARK_OF_V1_3}",
         "languages=de,en",
     }
     text = RUN_SCRIPT.read_text(encoding="utf-8")

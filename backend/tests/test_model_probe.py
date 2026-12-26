@@ -108,7 +108,7 @@ def test_the_rate_is_milli_passages_per_second() -> None:
 
 def test_the_fixed_batch_is_eight_long_passages_and_no_user_data() -> None:
     assert len(model_probe.PASSAGES) == model_probe.PROBE_BATCH == 8
-    assert model_probe.PROBE_SEQUENCE_LEN == 512
+    assert model_probe.PROBE_SEQUENCE_LEN == 256
     assert all(len(passage) > 4 * model_probe.PROBE_SEQUENCE_LEN for passage in model_probe.PASSAGES)
 
 
@@ -121,7 +121,9 @@ def test_the_weights_follow_the_precision(tmp_path: Path) -> None:
     image = tmp_path / "image"
     volume = tmp_path / "volume"
     assert model_probe._weights_of("int8", volume, image) == image / "model.onnx"
-    assert model_probe._weights_of("fp32", volume, image) == volume / "multilingual-e5-small-fp32" / "model.onnx"
+    assert model_probe._weights_of("fp32", volume, image) == (
+        volume / "granite-embedding-311m-multilingual-r2-fp32" / "model.onnx"
+    )
 
 
 # ---------------------------------------------------------------------------
