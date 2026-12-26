@@ -1,7 +1,7 @@
-"""Text into vectors, with the prefixes E5 expects, under the caps that were measured.
+"""Text into vectors, without input prefixes, under the caps that were measured.
 
 The engine runs inside this process and not as a child, unlike the OCR engine:
-it is a library with a session and 118 MB of weights, and starting a process per
+it is a library with a session and 312 MB of weights, and starting a process per
 document would pay that load again every time. What it borrows from
 ``extract/ocr.py`` is the shape of the answer, and that is the important half.
 
@@ -10,7 +10,7 @@ between a document and a vector, and each one is applied before the next:
 
 * the token cap of D-01, the first 1024 tokens of a document, applied in
   ``embed/chunker.py`` before anything is split
-* the chunk size, at most the 512 token window of the model
+* the chunk size, at most the 256 token window of the model
 * the batch size, lever 4 of 06-RESEARCH.md 3.6, which shapes the activation peak
 * the sequence length, lever 5, whose attention matrix grows with its square
 
@@ -69,23 +69,26 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger("findling.embed.model")
 
-# The two prefixes intfloat/multilingual-e5-small was trained with, as named
-# constants for the same reason the OCR language allowlist is one: a literal at
-# the call site is a literal that can be spelled differently in the second call
-# site, and here the difference would be invisible.
+# The input prefixes of the embedding model, as named constants for the same
+# reason the OCR language allowlist is one: a literal at the call site is a
+# literal that can be spelled differently in the second call site, and here the
+# difference would be invisible.
 #
-# They have to be set by hand because fastembed adds them for its built in
-# models only and this project registers its own (06-RESEARCH.md, pitfall 3).
-# Plan 06-03 measured what they are worth: with and without them, 21 of 42
-# German, 29 of 42 English and 104 of 120 French cases get a different rank.
-# Nothing fails when they are missing, the answers simply get worse, which is
-# why there is a test beside these two lines and not only a comment.
-QUERY_PREFIX: Final = "query: "
-PASSAGE_PREFIX: Final = "passage: "
+# The stock model, multilingual-e5-small, was trained with "query: " and
+# "passage: ", and plan 06-03 measured what they were worth: with and without
+# them, 21 of 42 German, 29 of 42 English and 104 of 120 French cases got a
+# different rank. Granite Embedding R2 is trained without input prefixes, so
+# both constants are the empty string and nothing is prepended to any text
+# (measured with the stock model; never re-measured with Granite). The
+# machinery stays: the ranking probe of plan 06-03 and embed/bench.py run the
+# very same path with and without a prefix, and a future model that wants one
+# sets these two strings and nothing else.
+QUERY_PREFIX: Final = ""
+PASSAGE_PREFIX: Final = ""
 
 # The width of the model and of the vec0 column of plan 06-04. A property of the
 # artifact, not a knob.
-DIMENSIONS: Final = 384
+DIMENSIONS: Final = 768
 
 # The verdict. Named like the reasons of extract/errors.py and deliberately not
 # added to them: that list is the closed vocabulary of a judged file and it is
@@ -101,8 +104,9 @@ EMBEDDING_UNAVAILABLE: Final = "embedding_unavailable"
 MODEL_FILE: Final = "model.onnx"
 TOKENIZER_FILE: Final = "tokenizer.json"
 
-# The padding marker of the shipped tokenizer, read out of it on 2026-09-05:
-# the id behind it is 1. A batch is a rectangle, so the shorter texts in it are
+# The padding marker of the shipped tokenizer, read out of it on 2026-12-26:
+# the id behind it is 0 (the stock model of 2026-09-05 carried the same marker
+# string behind id 1). A batch is a rectangle, so the shorter texts in it are
 # filled up to the longest, and the attention mask is what keeps that filling
 # out of the pooled vector.
 PAD_MARKER: Final = "<pad>"
@@ -120,7 +124,7 @@ THREADS: Final = 2
 # failures it stands between, and neither of them is a decision an operator
 # makes. A directory without the artifacts is a state of the installation and is
 # remembered for ever; an open that threw is a state of the moment, and the one
-# that really happens on the target box is a MemoryError while 118 MB of weights
+# that really happens on the target box is a MemoryError while 312 MB of weights
 # arrive under a hard 2 GB limit (the load run of 2026-09-05 measured
 # memory.events max at 2796). Until the audit of plan 06.1-17 both ended in the
 # same permanent "no", and with the shared engine of plan 06.1-02 that cost the
@@ -246,10 +250,12 @@ def to_int8(vector: Sequence[float]) -> bytes:
     """The int8 form of one vector, in the width ``store/vectors.sql`` declares.
 
     The scale lives here and not at the store, because it is a property of the
-    model: e5 answers normalised vectors, so every component sits in [-1, 1] and
-    127 is the whole factor. Plan 06-03 measured what this second quantisation
-    stage costs on a three language test set and found nothing measurable in any
-    of six comparisons, which is why it is applied without a switch.
+    path: _run_encoded normalises every vector it pools, whatever the model, so
+    every component sits in [-1, 1] and 127 is the whole factor. Plan 06-03
+    measured what this second quantisation stage costs on a three language test
+    set and found nothing measurable in any of six comparisons, which is why it
+    is applied without a switch. The measurement ran with the stock model; the
+    scale argument itself holds for any normalised output and so transfers.
 
     Clamped rather than trusted: a component of exactly 1.0 would round to 128
     and wrap to -128 in a signed byte, which is a rare input and a spectacular
@@ -263,9 +269,10 @@ def open_tokenizer(model_dir: Path) -> Tokenizer:
 
     A second instance next to the one the session is fed with, and the
     separation is not tidiness. ``Tokenizer.enable_truncation`` is a property of
-    the object, so one shared instance would carry the 512 token limit of the
-    session into ``chunker._first_tokens``, and the 1024 token cap of D-01 would
-    silently become 512: the second half of every document would stop existing
+    the object, so one shared instance would carry the sequence limit of the
+    session (256 tokens with the shipped Granite model) into
+    ``chunker._first_tokens``, and the 1024 token cap of D-01 would
+    silently become 256: the rest of every document would stop existing
     with nothing failing anywhere.
     """
     from tokenizers import Tokenizer as Loader
@@ -380,7 +387,7 @@ class EmbeddingModel:
     them. That one is remembered for ever. A batch that threw is not a property
     of anything, so it keeps the engine and the next call runs again. An open
     that threw is neither: the files are there, nothing was computed, and the
-    failure that really happens on the target box is a MemoryError while 118 MB
+    failure that really happens on the target box is a MemoryError while 312 MB
     of weights arrive under a hard 2 GB limit. It is remembered with a timestamp
     and tried again after :data:`LOAD_RETRY_SECONDS`.
 
@@ -523,7 +530,7 @@ class EmbeddingModel:
         return self._last_use
 
     def embed_passages(self, texts: Sequence[str]) -> EmbedOutcome:
-        """One vector per document chunk, each one prefixed as a passage.
+        """One vector per document chunk. The model takes no input prefix.
 
         No ``may_load`` here, and that is a decision rather than an omission.
         The index track has to be allowed to load: there is no 1.5 second
@@ -534,7 +541,7 @@ class EmbeddingModel:
         return self._embed(texts, prefix=PASSAGE_PREFIX)
 
     def embed_query(self, text: str, *, may_load: bool = True) -> EmbedOutcome:
-        """One vector for a search line, prefixed as a query.
+        """One vector for a search line. The model takes no input prefix.
 
         ``may_load=False`` answers out of the held engine if there is one and
         with :meth:`EmbedOutcome.unavailable` if there is none, without ever
@@ -550,14 +557,16 @@ class EmbeddingModel:
         """The one path both public calls take, so the caps are applied once.
 
         The prefix is an argument rather than a branch because the ranking test
-        of D-05 has to run the very same path with and without it. Everything
-        else in here is shared by construction: batching, truncation, pooling
-        and normalisation are properties of the model, not of the direction.
+        of D-05 has to run the very same path with and without it; both constants
+        are empty for the shipped model, so the argument changes nothing today.
+        Everything else in here is shared by construction: batching, truncation,
+        pooling and normalisation are properties of the model, not of the
+        direction.
         """
         if not texts:
             # No load, and that matters: an empty batch is the normal answer for
             # a document whose text was empty, and it must not be the moment
-            # 118 MB of weights arrive.
+            # 312 MB of weights arrive.
             return EmbedOutcome.ready(())
 
         # The load under the lock, for the reason stated beside it in __init__.
@@ -595,7 +604,7 @@ class EmbeddingModel:
                     encoded = _encode_batch(engine, window)
                 vectors.extend(_run_encoded(engine, encoded))
         except Exception as error:  # a thrown batch is a state, see the class head
-            # The engine stays. Dropping it would pay 118 MB of weights again
+            # The engine stays. Dropping it would pay 312 MB of weights again
             # for a failure that is usually about the one text that went in,
             # and it was that drop together with the permanent flag that made
             # a single bad batch outlive the batch.
@@ -746,11 +755,15 @@ def _encode_batch(engine: _Engine, texts: list[str]) -> list[Any]:
 def _run_encoded(engine: _Engine, encodings: list[Any]) -> list[list[float]]:
     """One rectangle of tokens through the graph, pooled and normalised.
 
-    Mean pooling over the attention mask and an L2 normalisation afterwards, in
-    that order, which is the recipe of the E5 family. The pooling has to respect
-    the mask or the padding of the shortest text in the batch would dilute its
-    own vector, and the result would depend on which texts happened to travel
-    together.
+    First token pooling (the vector of position 0) and an L2 normalisation
+    afterwards, in that order, which is the recipe Granite Embedding is trained
+    with. The stock model of every release up to 1.7.x, multilingual-e5-small,
+    pooled by mean over the attention mask instead; the recipe travels with the
+    model, and a model change without a pooling change is exactly the silent
+    drift the embedding mark exists to expose. Padding never reaches the pooled
+    position: position 0 carries the model's own leading marker in every
+    encoding of the batch, so the vector does not depend on which texts
+    happened to travel together.
 
     Runs outside the lock. ``Run()`` on one session out of several threads is
     safe without external synchronisation by the promise of the onnxruntime
@@ -770,7 +783,6 @@ def _run_encoded(engine: _Engine, encodings: list[Any]) -> list[list[float]]:
         list(engine.outputs), {name: value for name, value in feed.items() if name in engine.accepted}
     )[0]
 
-    weights = mask[:, :, None].astype(hidden.dtype)
-    pooled = (hidden * weights).sum(axis=1) / numpy.clip(weights.sum(axis=1), 1e-9, None)
+    pooled = hidden[:, 0, :]
     lengths = numpy.clip(numpy.linalg.norm(pooled, axis=1, keepdims=True), 1e-12, None)
     return (pooled / lengths).tolist()

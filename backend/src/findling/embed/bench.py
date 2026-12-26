@@ -46,7 +46,7 @@ before ``PRAGMA query_only``.
 Run it with::
 
     uv run python -m findling.embed.bench --mode chars-per-token
-    uv run python -m findling.embed.bench --mode tokens-per-second --batch 8 --sequence 512
+    uv run python -m findling.embed.bench --mode tokens-per-second --batch 8 --sequence 256
     uv run python -m findling.embed.bench --mode scan-latency --vector-type int8 --cache both
 """
 
@@ -81,9 +81,10 @@ CACHE_WARM: Final = "warm"
 CACHE_COLD: Final = "cold"
 CACHE_BOTH: Final = "both"
 
-# The width of intfloat/multilingual-e5-small and the width plan 06-04 proposes
-# its vector column with. It is a constant of the model, not a knob.
-DIMENSIONS: Final = 384
+# The width of granite-embedding-311m-multilingual-r2 and the width the vector
+# column of vectors.sql is declared with. It is a constant of the model, not a
+# knob.
+DIMENSIONS: Final = 768
 
 # k of the KNN query. 50 is the window depth a hybrid rank needs per source
 # before the RRF merge of D-12 thins it out again, so it is the k a user search
@@ -109,7 +110,7 @@ DEFAULT_CHARACTER_LIMIT: Final = 1_000_000
 # they trade throughput against the activation peak. The defaults are the shape
 # the small box variant of research/STACK.md names.
 DEFAULT_BATCH: Final = 8
-DEFAULT_SEQUENCE: Final = 512
+DEFAULT_SEQUENCE: Final = 256
 
 # Two shared cores is the hardware assumption A2 is written against, so it is the
 # default the number is produced under. Anything else has to be said out loud on
@@ -371,7 +372,7 @@ def run_tokens_per_second(
     """A2 and A3. How many tokens a second this model produces on this hardware.
 
     ``run_batch`` is handed in rather than built here so that the arithmetic
-    around it can be tested without the 118 MB model, which is a constant of the
+    around it can be tested without the 312 MB model, which is a constant of the
     image and which no test in this repository downloads. :func:`main` builds the
     real one over onnxruntime.
 
@@ -486,7 +487,7 @@ def vector(index: int, width: int) -> bytes:
 
 
 def vector_bytes(vector_type: str) -> int:
-    """384 bytes for int8, 48 for bit. The factor of eight is the whole comparison."""
+    """768 bytes for int8, 96 for bit. The factor of eight is the whole comparison."""
     if vector_type == VECTOR_BIT:
         return DIMENSIONS // 8
     return DIMENSIONS
@@ -523,8 +524,8 @@ def open_database(database: Path, extension: str) -> sqlite3.Connection:
 def _rows_for(size: int, width: int) -> Iterable[tuple[int, bytes]]:
     """A generator, so a million vectors never stand in memory at once.
 
-    At the largest size of the default series that would be 384 MB of Python
-    objects next to the 384 MB the database file is about to hold, on a runner
+    At the largest size of the default series that would be 768 MB of Python
+    objects next to the 768 MB the database file is about to hold, on a runner
     that also has to keep the page cache the measurement is about.
     """
     for index in range(size):
@@ -661,7 +662,7 @@ def run_scan_latency(
     else (06-RESEARCH.md 2.2: the difference is the statement, not the mean).
 
     The database file is deleted after each size. At the largest size of the
-    default series it holds roughly 384 MB, and four of them at once on a runner
+    default series it holds roughly 768 MB, and four of them at once on a runner
     would be the measurement competing with itself for the page cache.
     """
     if queries < 1:

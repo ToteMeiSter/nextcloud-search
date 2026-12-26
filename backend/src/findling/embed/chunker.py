@@ -18,7 +18,7 @@ offsets of ``chunk_indices`` are documented as character offsets and a test in
 a German sentence and on a French one, rather than trusting the documentation.
 
 **The split runs against the real tokenizer, never against a character count.**
-A character count does not hit the 512 token window of the model: a chunk that
+A character count does not hit the 256 token window of the model: a chunk that
 comes out too long is silently truncated at the inference session, loses its
 tail and nothing fails (06-RESEARCH.md, "Don't Hand-Roll"). The splitter counts
 with the same tokenizer the model is fed with, which is the only counter whose

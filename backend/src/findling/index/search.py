@@ -138,7 +138,7 @@ class QueryEmbedder(Protocol):
 
     Written as a protocol rather than as :class:`findling.embed.model.EmbeddingModel`
     itself for the same reason :class:`ByteRange` below is one: the loop can then
-    be exercised without 118 MB of weights on the machine that runs the suite,
+    be exercised without 312 MB of weights on the machine that runs the suite,
     and the wrapper is free to change shape without this module noticing.
 
     ``may_load`` travels with the call because the reason not to load lies with
@@ -165,7 +165,7 @@ class SemanticSide:
 
     ``may_load`` is what this round lets the model spend. False means: answer
     out of the engine you are holding or give the ``embedding_unavailable``
-    verdict, but do not go and fetch 118 MB of weights while somebody is
+    verdict, but do not go and fetch 312 MB of weights while somebody is
     waiting. **Its default is True on purpose.** A round that says nothing
     about the matter behaves exactly as it did before this phase, which keeps
     every caller that does not know about the release, the diagnosis route

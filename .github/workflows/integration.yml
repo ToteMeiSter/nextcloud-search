@@ -268,7 +268,7 @@ jobs:
           jq -e '.ocs.data[] | select(.id == "findling") | .filters | has("title-only")' filters.json
 
       # SC3 of phase 27, the live part: the probe starts a measurement that
-      # pauses the indexing and may download 470 MB, and the profile route
+      # pauses the indexing and may download 1247 MB, and the profile route
       # writes appconfig, so neither may be reachable for a user who is not an
       # admin. The routes carry no NoAdminRequired, and this step is what shows
       # that the absence holds on a real server and not only in the attribute
@@ -1282,20 +1282,20 @@ jobs:
       # The model of the second track, and where it comes from. The ExApp runs
       # as a native process in this job, so it has the virtual environment of
       # backend/ and everything in it, onnxruntime and the sqlite-vec wheel
-      # included. What it does not have is the 118 MB int8 model: that artefact
-      # is produced by the model stage of backend/Dockerfile and lives in the
+      # included. What it does not have is the 312 MB int8 model: that artefact
+      # is fetched by the model stage of backend/Dockerfile and lives in the
       # image and nowhere else. Without it every embedding ends as the honest
       # embedding_unavailable verdict and the paraphrase case below would be a
       # test of nothing.
       #
       # It is copied out of the published image rather than fetched from a model
-      # hub and quantised here, for two reasons. The bytes are the same bytes:
-      # backend/Dockerfile pins MODEL_REVISION to one commit and
-      # quantize_dynamic is reproducible across machines and runs, which plan
-      # 06-03 checked three times against the same sha256. And a job that
-      # reaches for a model hub on every push is the opposite of the promise
-      # this app makes; .github/workflows/measure.yml already takes the same
-      # road for the same reason.
+      # hub here, for two reasons. The bytes are the same bytes: backend/
+      # Dockerfile pins MODEL_REVISION to one commit and the shipped int8 file
+      # byte for byte with a sha256, so the copy out of the image is the same
+      # pinned file. And a job that reaches for a model hub on every push is the
+      # opposite of the promise this app makes;
+      # .github/workflows/measure.yml already takes the same road for the same
+      # reason.
       #
       # The checksum is what turns the paragraph above from an intention into a
       # fact, and it is the same argument backend/Dockerfile makes about every
@@ -1304,19 +1304,19 @@ jobs:
       # executes the graph in it. :dev is a moving pointer, so without the
       # comparison a moved tag would decide what this job embeds with.
       #
-      # The value is the one plan 06-03 measured, at
-      # docs/measurements/2026-09-05-modellqualitaet/README.md, where the
-      # locally quantised file and the one in the image came out byte identical
-      # three times. That is also what makes the staleness question above a gate
+      # The value is the sha256 of the int8 file the model repository ships at
+      # the pinned revision, the same sum backend/Dockerfile checks at build
+      # time. That is also what makes the staleness question above a gate
       # rather than a caveat: a commit that moves MODEL_REVISION in
-      # backend/Dockerfile has to move this line and the measurement report with
-      # it, and until the next :dev is published this job says so out loud
+      # backend/Dockerfile has to move this line and the Dockerfile checksum
+      # with it, and until the next :dev is published this job says so out loud
       # instead of measuring against a model nobody named.
       - name: Take the embedding model out of the published image
         env:
-          # int8 model.onnx, 118101091 bytes, produced by scripts/dev/quantize_model.py
-          # from onnx/model.onnx of intfloat/multilingual-e5-small at revision 614241f6.
-          MODEL_SHA256: '8da4c9ba0ad59f58e8566839425d7fd6339d31414d0ce5cba2d7d0afb75dd8b6'
+          # int8 model.onnx, 312556945 bytes, onnx/model_int8.onnx of
+          # onnx-community/granite-embedding-311m-multilingual-r2-ONNX at
+          # revision 8f039f21.
+          MODEL_SHA256: '54d33d10f865516eda6770d7b0bbf5eaece861058907da0ad095c62e52958c3d'
         run: |
           image=ghcr.io/street1983nk/findling_backend:dev
           docker pull "${image}"

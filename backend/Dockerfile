@@ -8,7 +8,7 @@
 # one binary, the quantised model and nothing else from any of them.
 #
 # The second download is the embedding model, and it is fetched at build time on
-# purpose rather than at first start. A first start that pulls 470 MB from
+# purpose rather than at first start. A first start that pulls 312 MB from
 # HuggingFace is not zero-config: it fails behind a firewall, it fails behind a
 # proxy, it fails on an offline installation, and it fails on exactly the small
 # self hosted boxes this app is for. The model is baked in, HF_HUB_OFFLINE is
@@ -69,22 +69,29 @@ RUN chmod 0755 /tmp/install_frpc.sh \
     && /tmp/install_frpc.sh \
     && rm -f /tmp/install_frpc.sh
 
-# The embedding model, fetched and quantised in a stage of its own.
+# The embedding model, fetched in a stage of its own.
 #
-# It starts FROM build rather than from the base image, because everything this
-# stage needs is already standing there: uv, the lock file and a virtual
-# environment that carries onnxruntime. Only two things are added, and both are
-# build time only. curl and the CA bundle, for the same reason the frpc stage
-# has them. And onnx, which onnxruntime.quantization imports and onnxruntime
-# itself does not depend on; it is a group of its own in pyproject.toml so that
-# 19 MB of graph manipulation library cannot end up in the runtime image, which
-# copies its virtual environment from the build stage and not from this one.
+# It starts FROM the base image rather than from the build stage, because the
+# build does no quantisation any more and therefore needs neither uv nor the
+# virtual environment: the model ships an int8 file of its own that is platform
+# neutral. That was different for e5-small, whose own int8 file was x86 only
+# (AVX512-VNNI) and forced the build to quantise the fp32 original itself; the
+# Granite model ships onnx/model_int8.onnx, a dynamic int8 quantisation that
+# onnxruntime executes on amd64 and arm64 alike, which is the hardware this app
+# targets.
 #
-# Why the build quantises at all, in one line, because the long version is in
-# scripts/dev/quantize_model.py: the int8 file upstream ships is
-# model_qint8_avx512_vnni.onnx, AVX512-VNNI is x86 only, and the target hardware
-# of this app is an ARM board.
-FROM build AS model
+# Taking the shipped int8 instead of quantising at build time is decided, and
+# the reasons are stated here so that a later plan does not undo them by
+# taste. First, the bytes are pinned: every rebuild of this image bakes the
+# same model, where a quantise_dynamic step at build time would make the baked
+# vectors depend on the onnxruntime version of the build environment - the
+# "a model that moves is a search that silently answers differently" failure
+# the revision pin below exists to prevent, one level deeper. Second, the same
+# int8 file, byte for byte, is what the model card decision was measured on and
+# what this repository's fp32 side (embed/weights.py) records. Third, the
+# download shrinks from a 1.25 GB fp32 original to the 312 MB result, on every
+# build, on both architectures.
+FROM ${BASE_IMAGE} AS model
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -92,71 +99,38 @@ RUN apt-get update \
         ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN uv sync --frozen --no-dev --no-editable --group quantize
-
 # The model is addressed by the commit of its repository, never by a branch
 # name. main moves, and a model that moves is a search that silently answers
-# differently after a rebuild. Read on 2026-09-04, together with every checksum
+# differently after a rebuild. Read on 2026-12-26, together with every checksum
 # below.
-ARG MODEL_REPO=intfloat/multilingual-e5-small
-ARG MODEL_REVISION=614241f622f53c4eeff9890bdc4f31cfecc418b3
+ARG MODEL_REPO=onnx-community/granite-embedding-311m-multilingual-r2-ONNX
+ARG MODEL_REVISION=8f039f21d4181327268271bea4b11ddcc7eef88d
 
-# The script lives at scripts/dev/quantize_model.py in the repository, which is
-# outside this build context: the context is backend/. It arrives through an
-# additional named build context instead of being duplicated here, so there is
-# one implementation of the size gate and not two that can drift apart. Every
-# caller passes it:
+# Two files, each checked against a sha256 written down here, fail closed
+# inside the same RUN as the download. The wngerman block below is the pattern:
+# a fetched artifact that nobody checks is a fetched artifact anybody can
+# replace, and after the build there is nobody left to notice (T-06-01).
 #
-#     docker build --build-context scripts=./scripts -f backend/Dockerfile backend
-#
-# and .github/workflows/docker.yml, .github/workflows/resilience.yml and
-# .github/workflows/deploy-harp.yml do exactly that. A build without the flag
-# fails here rather than somewhere later, which is the behaviour we want.
-COPY --from=scripts dev/quantize_model.py /tmp/quantize_model.py
-
-# Six files, each checked against a sha256 written down here, fail closed inside
-# the same RUN as the download. The wngerman block below is the pattern: a
-# fetched artifact that nobody checks is a fetched artifact anybody can replace,
-# and after the build there is nobody left to notice (T-06-01).
-#
-# Which files, and why exactly these. The mandatory set is not guessed, it is
-# read out of fastembed 0.8.0: fastembed/common/preprocessor_utils.py::
-# load_tokenizer raises unless config.json, tokenizer.json, tokenizer_config.json
-# and special_tokens_map.json all sit next to each other in the model directory
-# (preprocessor_config.json is asked for by the image models only). They are
-# taken from the onnx/ subfolder, which carries its own complete set, so that
-# every file comes from one place and one revision. sentencepiece.bpe.model is
-# not in that contract, because the tokenizer is driven by tokenizer.json; it
-# travels along as the source artifact that tokenizer.json was built from, at
-# 4.8 MB, and it is the one file here a later plan may drop again.
-#
-# The fp32 original is the input of the quantisation and never leaves this
-# stage. It is deleted in this very RUN, so that no later COPY can pick up
-# 470 MB by accident: the runtime stage takes /model, and /model holds the int8
-# result only.
+# Which files, and why exactly these. model.onnx and tokenizer.json are the two
+# artifacts the runtime reads (embed/model.py MODEL_FILE and TOKENIZER_FILE,
+# _artifacts_present). The old e5 build also fetched config.json,
+# tokenizer_config.json and special_tokens_map.json for a tokenizer contract of
+# fastembed 0.8.0 - but no line of this code base runs fastembed (embed/model.py
+# and embed/bench.py both say so), so for Granite only the two read artifacts
+# are fetched. onnx/model_int8.onnx and onnx/model_quantized.onnx are the same
+# bytes in the model repository (same LFS oid); the int8 spelling is used
+# because it names what the file is.
 RUN set -eu; \
     base="https://huggingface.co/${MODEL_REPO}/resolve/${MODEL_REVISION}"; \
-    mkdir -p /tmp/fp32 /model; \
+    mkdir -p /model; \
     fetch() { \
         curl -fsSL --retry 3 --retry-delay 2 -o "$2" "${base}/$1"; \
         echo "$3  $2" | sha256sum -c -; \
     }; \
-    fetch onnx/model.onnx /tmp/fp32/model.onnx \
-        ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665; \
-    fetch onnx/tokenizer.json /model/tokenizer.json \
-        0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39; \
-    fetch onnx/sentencepiece.bpe.model /model/sentencepiece.bpe.model \
-        cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865; \
-    fetch onnx/config.json /model/config.json \
-        bbb7c1333fc4b3e27fbc9cd5d2070aabcc1d4dfb99917c3633e772f97545a6b6; \
-    fetch onnx/tokenizer_config.json /model/tokenizer_config.json \
-        a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b; \
-    fetch onnx/special_tokens_map.json /model/special_tokens_map.json \
-        d05497f1da52c5e09554c0cd874037a083e1dc1b9cfd48034d1c717f1afc07a7; \
-    /app/.venv/bin/python /tmp/quantize_model.py \
-        --input /tmp/fp32/model.onnx \
-        --output /model/model.onnx; \
-    rm -rf /tmp/fp32 /tmp/quantize_model.py; \
+    fetch onnx/model_int8.onnx /model/model.onnx \
+        54d33d10f865516eda6770d7b0bbf5eaece861058907da0ad095c62e52958c3d; \
+    fetch tokenizer.json /model/tokenizer.json \
+        0087c868b33bad550a78a08d19798cfd7f713cde4f020803b8f51f405503e15f; \
     test -s /model/model.onnx; \
     ls -l /model
 
@@ -380,13 +354,14 @@ COPY --from=model /model /usr/local/share/findling/model
 # Two licence texts that no upstream artifact carries, which is why they are
 # committed to this repository instead of copied out of a package. sqlite-vec is
 # dual licensed and ships neither text in its wheel; the Apache-2.0 half is
-# taken verbatim from LICENSE-APACHE at the tag v0.1.9. The model declares MIT
-# in the metadata of its model card and ships no licence file at all, so that
-# file says where the declaration comes from and then reproduces the MIT text.
+# taken verbatim from LICENSE-APACHE at the tag v0.1.9. The model declares
+# Apache-2.0 in the metadata of its model card (license tag and
+# license:apache-2.0) and ships no licence file at all, so that file says where
+# the declaration comes from and then reproduces the Apache-2.0 text.
 # Both obligations attach to the image, because the image is what is
 # distributed, and THIRD-PARTY.md carries the same statement for readers of the
 # repository (D-09).
-COPY docker/licenses/COPYING.sqlite-vec docker/licenses/COPYING.multilingual-e5-small \
+COPY docker/licenses/COPYING.sqlite-vec docker/licenses/COPYING.granite-embedding-311m \
      /usr/local/share/findling/
 
 # The vec0 extension, lifted out of the wheel and put at a path of our own.
@@ -424,9 +399,9 @@ RUN set -eu; \
     install -D -m 0444 "${src}" /usr/local/lib/findling/vec0.so; \
     echo "${want}  /usr/local/lib/findling/vec0.so" | sha256sum -c -; \
     test -s /usr/local/share/findling/COPYING.sqlite-vec; \
-    test -s /usr/local/share/findling/COPYING.multilingual-e5-small; \
+    test -s /usr/local/share/findling/COPYING.granite-embedding-311m; \
     chmod 0444 /usr/local/share/findling/COPYING.sqlite-vec \
-        /usr/local/share/findling/COPYING.multilingual-e5-small; \
+        /usr/local/share/findling/COPYING.granite-embedding-311m; \
     test -s /usr/local/share/findling/model/model.onnx; \
     test -s /usr/local/share/findling/model/tokenizer.json
 

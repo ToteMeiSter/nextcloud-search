@@ -85,7 +85,7 @@ jobs:
     # The four throughput combinations cost about half a minute each on a fast
     # x86 core and are the fastest part; the cold scan series is the slow one,
     # because it drops the page cache before every single query and then reads
-    # up to 384 MB back from disk. Forty minutes is several times what that has
+    # up to 768 MB back from disk. Forty minutes is several times what that has
     # to cost and is still a bound rather than the default 360.
     timeout-minutes: 40
     strategy:

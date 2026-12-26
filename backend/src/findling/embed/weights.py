@@ -3,9 +3,9 @@
 The image ships the int8 model only. An admin who wants the fp32 original can
 have the container fetch it from the project's own GitHub release, or put the
 file into the volume by hand. Either way the file has exactly one identity: the
-sha256 and the length recorded below, the same file the image build quantises
-from (``backend/Dockerfile``, stage model, ``onnx/model.onnx`` of
-intfloat/multilingual-e5-small at revision 614241f). There is no fallback to
+sha256 and the length recorded below, the fp32 ``onnx/model.onnx`` of
+onnx-community/granite-embedding-311m-multilingual-r2-ONNX at the revision the
+image build pins (``backend/Dockerfile``, stage model). There is no fallback to
 Hugging Face and no other source (D-25-05).
 
 This module is the file side only. It imports neither of the two network
@@ -46,18 +46,28 @@ from typing import IO, Final
 
 LOGGER = logging.getLogger(__name__)
 
-# The release of plan 25-01. Digest and length are the ones of the file the
-# image build fetches from Hugging Face and quantises; the release asset is that
-# file byte for byte, uploaded once under a tag that names the model revision.
-FP32_SHA256: Final = "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665"
-FP32_BYTES: Final = 470_268_510
-FP32_RELEASE_TAG: Final = "model-e5-small-fp32-614241f"
-FP32_ASSET_NAME: Final = "multilingual-e5-small-fp32-614241f.onnx"
+# The release of plan 25-01, carried over to the Granite model. Digest and
+# length are the ones of the fp32 onnx/model.onnx of the revision the image
+# build pins in backend/Dockerfile (read from the HuggingFace API on
+# 2026-12-26); the release asset is that file byte for byte, uploaded once
+# under a tag that names the model revision. The build itself ships the
+# upstream int8 file and does not quantise, so the fp32 side is the only
+# consumer of these numbers.
+#
+# The release asset does not exist yet - the tag below is the name reserved
+# for it, and an admin action that fetches it answers ``unavailable`` until
+# the project publishes the file under that tag. That is the honest state:
+# without the asset there is no fp32 option, with the wrong file there would
+# be a second model under one embedding mark.
+FP32_SHA256: Final = "75f9f258bf5013f5fe8a4dad61dd0fd16ac0cbaa7a106e3d3f41c2d04a42d541"
+FP32_BYTES: Final = 1_247_170_481
+FP32_RELEASE_TAG: Final = "model-granite-311m-fp32-8f039f2"
+FP32_ASSET_NAME: Final = "granite-embedding-311m-multilingual-r2-fp32-8f039f2.onnx"
 FP32_ASSET_URL: Final = (
     f"https://github.com/street1983nk/nextcloud-search/releases/download/{FP32_RELEASE_TAG}/{FP32_ASSET_NAME}"
 )
 
-FP32_DIR_NAME: Final = "multilingual-e5-small-fp32"
+FP32_DIR_NAME: Final = "granite-embedding-311m-multilingual-r2-fp32"
 FP32_FILE_NAME: Final = "model.onnx"
 PART_SUFFIX: Final = ".part"
 
@@ -73,7 +83,7 @@ PROCURE_OUTCOMES: Final = frozenset({PROCURED, UNAVAILABLE, WRONG_DIGEST, NO_ROO
 FetchAsset = Callable[..., Awaitable[None]]
 
 # Block size of the hash over a file on the volume. One mebibyte, the same block
-# the download uses, so a 470 MB file costs about 450 reads and one block of
+# the download uses, so a 1247 MB file costs about 450 reads and one block of
 # memory.
 _HASH_CHUNK: Final = 1024 * 1024
 
@@ -130,7 +140,7 @@ def _file_digest(target: Path) -> str:
 def fp32_verified(models_dir: Path) -> bool:
     """True when the fp32 file on the volume is exactly the recorded one.
 
-    Synchronous on purpose: the first look hashes 470 MB, so an async caller
+    Synchronous on purpose: the first look hashes 1247 MB, so an async caller
     runs this in ``asyncio.to_thread``. No request of any kind, which is what
     makes a sideload work on a box without internet (D-25-06).
 
@@ -194,7 +204,7 @@ def remove_fp32_weights(models_dir: Path) -> bool:
     """Remove the fp32 weights and any ``.part``, return whether weights were there.
 
     The way back of D-25-09, and it removes a file the admin placed by hand as
-    well: the choice of fp32 is withdrawn, and a file nobody uses is 470 MB on
+    well: the choice of fp32 is withdrawn, and a file nobody uses is 1247 MB on
     the volume for nothing.
     """
     target = fp32_weights_path(models_dir)
