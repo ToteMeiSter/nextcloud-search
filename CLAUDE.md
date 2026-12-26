@@ -37,7 +37,7 @@ Findling ist eine Nextcloud-ExApp, die die kaputte Suche repariert: ein Containe
 | Vektorspeicher | **SQLite + sqlite-vec 0.1.9, int8-Vektoren, brute force** | MEDIUM |
 | Hybrid-Ranking | **Reciprocal Rank Fusion (RRF), k=60, selbst implementiert** | HIGH |
 | OCR | **Tesseract 5.5.0 (deu+eng+osd) als Subprozess, Rendering via pypdfium2; kein OCRmyPDF im Indexpfad** | MEDIUM-HIGH |
-| Embeddings | **fastembed 0.8.0 + eigene Registrierung von intfloat/multilingual-e5-small (384 dim), int8-quantisiert beim Image-Build** | MEDIUM |
+| Embeddings | **onnxruntime direkt + granite-embedding-311m-multilingual-r2 (768 dim, CLS-Pooling, ohne Praefixe, 256 Token Fenster), die plattformneutrale int8-Datei des Modellrepositoriums, Byte fuer Byte sha256-gepinnt (26.12.2026, Loesung des Owners)** | MEDIUM |
 | PDF-Text | **pypdfium2 5.13.0** (schnell, permissiv, gleiche Lib fuer Text und Rasterung) | HIGH |
 | Office-Text | **python-docx, python-pptx, openpyxl (read_only); ODF direkt via zipfile + lxml** | HIGH |
 | ExApp-Geruest | **nc_py_api[app] >= 0.30.3 (Async-API!) + FastAPI 0.141.x + uvicorn** | HIGH |
@@ -101,7 +101,7 @@ Findling ist eine Nextcloud-ExApp, die die kaputte Suche repariert: ein Containe
 | `intfloat/multilingual-e5-large` | 1024 | 2,24 GB | Qualitativ top, auf der Zielhardware indiskutabel. |
 | `jinaai/jina-embeddings-v2-base-de` | 768 | 0,32 GB (Angabe) | Deutsch-englisch bilingual, Apache-2.0, 8k Kontext. **Aber:** fastembed warnt im Code explizit, dass dieses Modell wegen onnxruntime-Aenderungen inzwischen im **fp32-Original** statt fp16 laeuft, der reale Fussabdruck ist also rund doppelt so gross wie ausgewiesen. Dazu 768 statt 384 Dimensionen, also doppelter Vektorspeicher und doppelte Scan-Kosten. |
 | `jinaai/jina-embeddings-v3` | 1024 | n/a | **Lizenz CC BY-NC**. Fuer eine verteilte AGPL-App im App Store nicht nutzbar. Ausschluss. |
-### Quantisierung: selbst quantisieren, nicht fremdquantisiert ziehen
+### Quantisierung: selbst quantisieren, nicht fremdquantisiert ziehen (fuer e5-small; seit dem 26.12.2026 holt der Build die fremdquantisierte, plattformneutrale int8-Datei von Granite Byte fuer Byte mit sha256-Gate)
 - `intfloat/multilingual-e5-small` liefert `onnx/model_qint8_avx512_vnni.onnx`. Das ist **x86-only** (AVX512-VNNI). Auf ARM entweder unbrauchbar oder pathologisch langsam. Nicht verwenden.
 - `Xenova/multilingual-e5-small` liefert plattformneutrale `onnx/model_quantized.onnx`, `model_int8.onnx`, `model_uint8.onnx`, hat aber **kein Lizenzfeld** in der Modellkarte. Fuer ein App-Store-Release mit AGPL-Anspruch ist das eine unnoetige Unschaerfe.
 ### E5-Praefixe nicht vergessen
@@ -169,7 +169,7 @@ Findling ist eine Nextcloud-ExApp, die die kaputte Suche repariert: ein Containe
 | Tantivy Suche (mmap) | ~0 RSS | ~0 | Index liegt im Page-Cache |
 | Tantivy Writer | n/a | 50-130 MB | `heap_size`, `num_threads=1` |
 | SQLite + sqlite-vec | ~10 MB | 80-120 MB bei vollem Vektorscan | `cache_size`, int8 statt float32 |
-| onnxruntime + e5-small int8 | 0 bei `lazy_load=True` | 250-400 MB | `threads=2`, Batchgroesse 8-16 |
+| onnxruntime + Modell int8 | 0 bei `lazy_load=True` | 250-400 MB (Gemessenstand e5-small; Granite int8 wiegt rund 2,6-fach, ungemessen) | `threads=2`, Batchgroesse 2 |
 | Tesseract, eine Seite bei 300 dpi A4 | 0 | 300-600 MB | ein Worker, DPI, Seitendeckel |
 | pypdfium2 Rasterung | 0 | 50-150 MB | Skalierung, Seite fuer Seite freigeben |
 ## Installation
@@ -203,7 +203,7 @@ Findling ist eine Nextcloud-ExApp, die die kaputte Suche repariert: ein Containe
 | Elasticsearch, OpenSearch, Solr | JVM, mehrere GB RAM, genau die Setup-Qual, die das Produkt beseitigen soll | Tantivy embedded |
 | Typesense | GPLv3 und Index vollstaendig im RAM | Tantivy embedded |
 | Apache Tika | JVM im Container, verdoppelt Imagegroesse und Speicherbedarf | pypdfium2 plus die Python-Extraktoren |
-| `jinaai/jina-embeddings-v3` | **CC BY-NC**: nicht kommerziell nutzbar, im App Store nicht verteilbar | multilingual-e5-small (MIT) |
+| `jinaai/jina-embeddings-v3` | **CC BY-NC**: nicht kommerziell nutzbar, im App Store nicht verteilbar | granite-embedding-311m-multilingual-r2 (Apache-2.0); historisch bis 26.12.2026: multilingual-e5-small (MIT) |
 | `intfloat/.../model_qint8_avx512_vnni.onnx` | AVX512-VNNI ist x86-only, auf ARM unbrauchbar | selbst quantisiertes int8 aus `onnx/model.onnx` |
 | `rapidocr-onnxruntime` 1.4.4 | `requires-python <3.13`, veraltetes Vorgaengerpaket | `rapidocr` 3.9.2, falls ueberhaupt |
 | `hnswlib` 0.8.0 | letztes Release 12/2023, keine aarch64- und keine cp313-Wheels | sqlite-vec, spaeter usearch |
@@ -220,11 +220,11 @@ Findling ist eine Nextcloud-ExApp, die die kaputte Suche repariert: ein Containe
 ## Stack Patterns by Variant
 - `INDEX_WORKERS=1`, OCR und Embedding strikt seriell
 - Tantivy `heap_size=50_000_000`, `num_threads=1`
-- e5-small int8, `threads=2`, `lazy_load=True`, Batchgroesse 8
+- Granite int8, `threads=2`, `lazy_load=True`, Batchgroesse 2
 - OCR-Deckel: 100 Seiten pro Datei, 300 dpi, 30 s Timeout pro Seite
 - `INDEX_WORKERS=2`, weiterhin OCR und Embedding nicht gleichzeitig im selben Worker
 - Tantivy `heap_size=128_000_000`, `num_threads=2`
-- optional e5-small fp32 statt int8
+- optional Granite fp32 statt int8
 - Vektorspeicher von sqlite-vec auf usearch HNSW umstellen
 - Reindex noetig, deshalb frueh eine Indexversion im Schema fuehren
 - `body_en` staerker gewichten oder `body_de` abschalten, spart rund 40 Prozent Indexgroesse

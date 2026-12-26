@@ -327,7 +327,7 @@ Nichts, was ein Admin bezahlen müsste. Die Frage nach dem Zustand baut keine
 Engine und lädt kein Modell: sie liest den Halter des Prozesses und, wenn dort
 nichts steht, zweimal das Dateisystem. Das ist Absicht und mit einem Testfall
 festgehalten. Die Seite fragt im Sekundentakt, solange sie offen ist, und eine
-Statusantwort, die dabei das Modell lädt, würde die 118 MB melden, die sie
+Statusantwort, die dabei das Modell lädt, würde die 312 MB melden, die sie
 gerade selbst verursacht hat.
 
 Die sechs Wörter sind eine geschlossene Menge und nennen nie einen Pfad und nie

@@ -33,7 +33,7 @@ is the cheapest way to lose content (T-02-14, T-06-11, T-06.1-86). A case is
 named by its identifier, a corpus chunk by its file name and its ordinal.
 
 **The distance is not recomputed here, it is verified against the store.** The
-stock ranks under ``vec_distance_l2`` over an ``int8[384]`` column, and every
+stock ranks under ``vec_distance_l2`` over the ``int8[768]`` column, and every
 number below is computed in this process instead of in sqlite. ``--selftest``
 therefore puts known vectors into a real :class:`~findling.store.vectors.VectorStore`,
 lets ``nearest`` answer, and compares the two to the last digit. A tool that
@@ -264,7 +264,7 @@ def as_components(vector: bytes) -> np.ndarray:
 
 
 def l2_distance(left: bytes, right: bytes) -> float:
-    """The distance ``vec_distance_l2`` answers for two ``int8[384]`` values.
+    """The distance ``vec_distance_l2`` answers for two ``int8[768]`` values.
 
     Euclidean over the stored components, which are whole numbers in [-128, 127]
     because :func:`findling.embed.model.to_int8` scales a normalised vector by

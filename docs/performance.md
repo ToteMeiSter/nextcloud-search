@@ -3607,7 +3607,7 @@ Vokabular des Modells hat 250.002 Einträge, und die materialisierte Form davon
 ist rund das Fünfzehnfache der 17 MB, die die Datei auf der Platte wiegt.
 
 **Was das für das RAM-Budget bedeutet.** Die Budget-Tabelle in `CLAUDE.md` kennt
-einen Posten "onnxruntime und e5-small int8" und einen Posten "Tantivy Writer".
+einen Posten "onnxruntime und e5-small int8" (Gemessenstand des Stock-Modells; seit dem 26.12.2026 trägt das Abbild Granite int8 mit rund 2,6-facher Dateigröße, nachgemessen ist das nicht) und einen Posten "Tantivy Writer".
 Einen Posten "Tokenizer und Splitter" kannte sie nicht, obwohl er mit gemessenen
 544 MB größer ist als das Modell und, anders als das Modell, bis zu Plan 07-03
 nicht faul geladen wurde. **Der Owner hat am 10.09.2026 für die Ergänzung

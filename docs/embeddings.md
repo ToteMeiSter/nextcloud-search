@@ -136,12 +136,40 @@ das die Suche schon ausgegeben und die PHP-Seite schon bestätigt hat (D-13).
 
 ## 2. Das Modell
 
-`intfloat/multilingual-e5-small`, MIT-Lizenz, 384 Dimensionen, im Abbild als
-selbst quantisierte int8-Datei (118.101.091 Byte, **gemessen** in Plan 06-01).
-Die vom Modellrepositorium mitgelieferte int8-Datei wird ausdrücklich **nicht**
-verwendet: sie ist AVX512-VNNI-spezifisch und auf ARM unbrauchbar.
+**Nachtrag vom 26.12.2026: Modellwechsel auf Granite Embedding R2 311M
+multilingual.** Das Abbild trägt jetzt
+`onnx-community/granite-embedding-311m-multilingual-r2-ONNX`, Apache-2.0-Lizenz
+(deklariert in den Metadaten der Modellkarte; das Modellrepositorium selbst
+liefert keine Lizenzdatei, der Text reist als
+`COPYING.granite-embedding-311m` im Abbild mit), feste Revision
+`8f039f21d4181327268271bea4b11ddcc7eef88d`. Eigenschaften der ausgelieferten
+Kombination:
 
-Die Qualität ist dreisprachig gemessen und nicht behauptet. Vollständiger
+| Größe | Wert |
+|---|---|
+| Dimensionen | 768 (`DIMENSIONS`, `EMBEDDING_DIMENSIONS`, `int8[768]`) |
+| Pooling | erster Token (CLS), danach L2-Normierung |
+| Eingabe-Präfixe | keine (`QUERY_PREFIX`/`PASSAGE_PREFIX` sind leer) |
+| Fenster | 256 Token (`EMBED_CONTEXT_TOKENS`/`EMBED_SEQUENCE_LEN`), Sondertoken: 1 |
+| Datei im Abbild | `onnx/model_int8.onnx` der Revision, Byte für Byte, sha256-geprüft: 312.556.945 Byte |
+
+Die vorherige Modellierung steht unten unverändert als Messbericht. **Alle
+Messzahlen dieses Dokuments bis zu diesem Nachtrag sind mit dem Stock-Modell
+`intfloat/multilingual-e5-small` (MIT-Lizenz, 384 Dimensionen, Mean-Pooling,
+zwei Präfixe, 512 Token Fenster, selbst quantisierte int8-Datei von
+118.101.091 Byte, **gemessen** in Plan 06-01) entstanden.** Für Granite ist
+davon bisher nichts nachgemessen: weder Qualität (MRR), noch RAM-Spitze, noch
+Scan-Latenz, noch die Distanz-Riegel der Abschnitte 1 und 9. Wo eine Zahl auf
+der e5-Geometrie beruht, steht das jetzt ausdrücklich dabei; der Probelauf der
+Modellentscheidung ist die Messung, die das ändert.
+
+Der Modellwechsel verschiebt die Marke `embedding_version` (Abschnitt 3) und
+läuft damit durch die Drift-Kette des Abschnitts 8: nach dem Upgrade wird der
+Vektorbestand vollständig neu eingebettet. Einen Bestand der alten Breite
+(384) lässt `vectors.py` vor dem ersten Schreiben fallen - ein Mischen alter
+und neuer Vektoren ist ausgeschlossen.
+
+Die Qualität des Stock-Modells war dreisprachig gemessen und nicht behauptet. Vollständiger
 Bericht: [`docs/measurements/2026-09-05-modellqualitaet/README.md`](measurements/2026-09-05-modellqualitaet/README.md).
 Die ausgelieferte Kombination ist int8-Modell mit int8-Vektoren, MRR relativ zur
 fp32-Fassung:
@@ -163,10 +191,13 @@ D-02 gilt damit als bestanden, die Grenze selbst steht unverändert. Die isolier
 Modellfassung bei fp32-Vektoren bleibt mit -6,87 Prozent gemessen und steht im
 Bericht.
 
-Die E5-Präfixe `"query: "` und `"passage: "` werden gesetzt. fastembed setzt sie
-bei einem selbst registrierten Modell nicht von allein, und dass sie wirken, ist
-gemessen: mit und ohne Präfix bekommen 21 von 42 deutschen, 29 von 42 englischen
-und 104 von 120 französischen Fällen einen anderen Rang (D-05).
+**Präfixe.** Granite wird ohne Eingabe-Präfixe trainiert; beide Konstanten
+stehen auf der leeren Zeichenkette und an keinen Text wird etwas vorangestellt.
+Zur Erinnerung, was die Präfixe beim Stock-Modell wert waren (Messung D-05,
+Stock-Modell): mit und ohne `"query: "`/`"passage: "` bekamen 21 von 42
+deutschen, 29 von 42 englischen und 104 von 120 französischen Fällen einen
+anderen Rang. Die Schaltstelle bleibt bestehen, weil das Messwerkzeug
+`scripts/dev/model_quality.py` denselben Weg mit und ohne Präfix läuft.
 
 Die Vektorquantisierung, also die zweite Stufe (int8 in vec0 statt fp32), kostet
 auf diesem Testset nichts Messbares: keiner der sechs Vergleiche erreicht den
@@ -177,7 +208,7 @@ doppelten Standardfehler, die Vorzeichen wechseln zwischen den Sprachen.
 Zwei Tabellen, beide in `backend/src/findling/store/vectors.sql`:
 
 ```sql
-CREATE VIRTUAL TABLE IF NOT EXISTS chunk_vectors USING vec0(embedding int8[384]);
+CREATE VIRTUAL TABLE IF NOT EXISTS chunk_vectors USING vec0(embedding int8[768]);
 
 CREATE TABLE IF NOT EXISTS chunks (
     chunk_id   INTEGER PRIMARY KEY,          -- equals the rowid in chunk_vectors
@@ -234,7 +265,8 @@ D-21 ausschließt.
 
 **Die Marke `embedding_version`** sagt, welcher Vektorbestand neben dem
 Zustand liegt: Modell, Quantisierung, Dimensionszahl und Tokendeckel, zum
-Beispiel `multilingual-e5-small/int8/384/1024`. Ändert sich eine der vier
+Beispiel `granite-embedding-311m-multilingual-r2/int8/768/1024` (bis 1.7.x
+stand dort `multilingual-e5-small/int8/384/1024`). Ändert sich eine der vier
 Größen, passt ein gespeicherter Vektor nicht mehr zu einem frisch gerechneten
 Anfragevektor. Ihr Drift wird gemeldet und löst **keinen** Volltext-Reindex aus;
 die Folge gehört in den Vektorweg. Seit dem 06.09.2026 wird die Marke auch
@@ -242,6 +274,13 @@ geschrieben und ihr Drift beantwortet, und was dabei geschieht, steht in
 Abschnitt 8.
 
 ## 4. Die Kennzahl: Byte je Dokument (Erfolgskriterium 4)
+
+**Alle Zahlen dieses Abschnitts sind mit dem Stock-Modell gemessen oder
+gerechnet: 384 Dimensionen, 510 Token je Chunk.** Granite trägt 768 Dimensionen
+und füllt 255 Token je Chunk, also doppelt so viel Nutzlast je Vektor und bis
+zu doppelt so viele Chunks je Dokument; die gemessenen Zeilen unten sind damit
+Untergrenzen der Granite-Bauform, und nichts davon ist nachgemessen. Die
+Messmethode bleibt dieselbe.
 
 ### Der Rechenweg
 
@@ -285,9 +324,13 @@ die Zahl der Chunks, und das Abnahmekriterium 4 hält auch am oberen Ende: bei
 je Runde (Welle-0-Bericht, Messung C).
 
 Die Chunkgröße steht seit Plan 06-05 außerdem auf **510** und nicht auf 512:
-der Tokenizer setzt zwei Sondertoken um jeden Text, gemessen am ausgelieferten
-Artefakt, und ein Chunk mit 512 eigenen Token käme als 514 an der Sitzung an
-und verlöre seine letzten beiden, ohne dass irgendetwas fehlschlägt.
+der Tokenizer des Stock-Modells setzte zwei Sondertoken um jeden Text, gemessen
+am ausgelieferten Artefakt, und ein Chunk mit 512 eigenen Token kam als 514 an
+der Sitzung an und verlor seine letzten beiden, ohne dass irgendetwas
+fehlschlug. Seit dem Modellwechsel steht die Fenstergröße auf 256 und die
+Chunkgröße auf **255**: der Granite-Tokenizer setzt **einen** führenden
+Sondertoken und keinen schließenden, am ausgelieferten tokenizer.json
+nachgemessen am 26.12.2026.
 
 Die Schätzung aus der Phasenrecherche (06-RESEARCH.md 4.3) lag bei 432 Byte je
 Chunk, 864 Byte je Dokument, 48 Byte Verwaltung und 5,7 Prozent. Sie war also um
@@ -403,15 +446,15 @@ Vektorspeicher hinter einer Schnittstelle mit drei Operationen (D-08).
 
 | Posten | Bewertung |
 |---|---|
-| Was sich ändert | Spaltentyp `bit[384]` statt `int8[384]`, Hamming-Distanz statt der heutigen Vorgabemetrik, plus eine Binarisierung des Vektors beim Schreiben und beim Fragen |
+| Was sich ändert | Spaltentyp `bit[768]` statt `int8[768]`, Hamming-Distanz statt der heutigen Vorgabemetrik, plus eine Binarisierung des Vektors beim Schreiben und beim Fragen |
 | Kosten | gering: ein Datentyp, eine Distanzfunktion, kein zweiter Persistenzpfad, kein neues Paket, dieselbe Datenbank, dasselbe Backup |
-| Gewinn Platz | Faktor 8: 48 statt 384 Byte je Vektor, also 4,8 statt 38,4 MB Nutzlast bei 100.000 Chunks (**gemessen**) |
+| Gewinn Platz | Faktor 8: 96 statt 768 Byte je Vektor. Die Zahlen der Zeile darunter sind mit dem Stock-Modell (384 Dimensionen) gemessen: dort 48 statt 384 Byte, 4,8 statt 38,4 MB bei 100.000 Chunks (**gemessen**) |
 | Gewinn Zeit | Faktor 5,3 bis 7,7, **gemessen** statt geschätzt: bei 100.000 Chunks warm p95 4,9 gegen 37,8 ms auf aarch64, bei 1.000.000 Chunks warm 63,7 gegen 338,5 ms auf dem x86-Notebook. Die Schätzung der Recherche (Faktor 8 bis 20) war zu optimistisch |
 | Verlust | Qualität. Wie viel, ist für e5-small auf Deutsch **nicht belegt**: dazu **fehlt** eine Messung, und eine plausible Zahl wird hier nicht erfunden |
 | Übliche Gegenmaßnahme | zweistufig: binär grob vorsortieren, die besten zehn mal k mit den int8-Vektoren nachrechnen. Das setzt voraus, dass beide Fassungen gespeichert werden, kostet also Platz statt ihn zu sparen, und rettet dafür den Großteil der Qualität |
 
 Eine Anmerkung zur Metrik, die auch für den heutigen Zustand gilt: die
-`int8[384]`-Spalte lässt vec0 seine Vorgabemetrik verwenden, gemessene Distanzen
+`int8[768]`-Spalte lässt vec0 seine Vorgabemetrik verwenden, gemessene Distanzen
 liegen entsprechend im L2-Bereich. Bei normierten Vektoren ist die Rangfolge
 unter L2 und unter Kosinus dieselbe.
 
@@ -467,8 +510,9 @@ Hinweis. Ein eigener Messlauf dafür wäre eine Zahl ohne Entscheidung dahinter.
   lautet (IDX-05), ist das ein Entwurfsproblem.
 
 **Was der Wechsel bringt:** logarithmische statt linearer Suchzeit. Bei einer
-Million Chunks ist das der Unterschied zwischen 384 MB je Abfrage lesen und ein
-paar tausend Vektoren besuchen. Die Schwelle, ab der das zählt, ist gemessen:
+Million Chunks ist das der Unterschied zwischen dem Bestand je Abfrage lesen
+(bei den gemessenen 384 Dimensionen 384 MB; die Granite-Bauform liest das
+Doppelte je Vektor) und ein paar tausend Vektoren besuchen. Die Schwelle, ab der das zählt, ist gemessen:
 bei 250.000 Chunks hält int8 warm mit 93,6 ms p95 bequem, kalt riss dieselbe
 Stützstelle auf einer von zwei gemessenen Maschinen mit 372,7 ms das
 Abbruchkriterium von 300 ms.
@@ -710,10 +754,14 @@ für die Fassung v1.0.0 gegenstandslos, weil es keine ältere Fassung im Feld gi
 
 **Nachtrag 1.4: die Marke trägt die Gewichtspräzision (MOD-01).** Seit 1.4 steht
 in der Marke auch, mit welcher Präzision die Modellgewichte gerechnet haben. int8
-wird durch Abwesenheit geschrieben: die Marke eines int8-Baus ist Byte für Byte
-die Marke bis 1.3.x, `multilingual-e5-small/int8/384/1024`, und
-Bestandsinstallationen betten beim Aufstieg deshalb nichts neu ein. fp32 hängt
-`/fp32` an. Ein Wechsel von int8 zu fp32 oder zurück ist damit ein Drift wie jeder
+wird durch Abwesenheit geschrieben: solange das Modell gleich blieb, war die
+Marke eines int8-Baus Byte für Byte die Marke bis 1.3.x,
+`multilingual-e5-small/int8/384/1024`, und Bestandsinstallationen betteten beim
+Aufstieg nichts neu ein. fp32 hängt `/fp32` an. **Der Modellwechsel vom
+26.12.2026 bricht diese Aufwärtsgarantie absichtlich:** der erste Aufstieg auf
+den Granite-Bau liest eine Drift und bettet den Bestand vollständig neu ein.
+Danach gilt die Garantie wieder - ein reiner Präzisionswechsel innerhalb des
+Granite-Baus bleibt ein Drift wie jeder andere. Ein Wechsel von int8 zu fp32 oder zurück ist damit ein Drift wie jeder
 andere und löst die Kette oben aus, in beide Richtungen. Die gespeicherten Vektoren
 sind in beiden Fällen int8, nur die Marke kann die beiden Bestände
 auseinanderhalten. Der fp32-Nachladeweg selbst (Nachladen bei Opt-in mit
@@ -888,8 +936,18 @@ bleibt:
 ## 11. Präzision int8 und fp32
 
 Ab 1.4 kann ein Admin statt der ins Abbild gebackenen int8-Gewichte das
-fp32-Original von multilingual-e5-small einsetzen. Ohne diesen Wunsch ändert
-sich nichts: kein Download, kein zusätzlicher Speicher, keine Neueinbettung.
+fp32-Original des Modells einsetzen, seit dem 26.12.2026 also das fp32-Original
+von granite-embedding-311m-multilingual-r2. Ohne diesen Wunsch ändert sich
+nichts: kein Download, kein zusätzlicher Speicher, keine Neueinbettung.
+
+**Stand der Veröffentlichung:** das fp32-Release-Asset für Granite ist zum
+Stand dieser Änderung noch nicht veröffentlicht (die URL unten ist der
+reservierte Name). Ein Admin-Wunsch nach fp32 läuft bis dahin auf das
+Verdikt `fp32_unavailable`; der Weg über eine von Hand abgelegte Datei
+funktioniert von dem Moment an, in dem die Datei mit dem Digest unten vorliegt.
+Alle Kostenzahlen dieses Abschnitts (820 MiB transient, rund 367 MiB
+Mehrbedarf) sind mit dem fp32 von e5-small (470 MB) gemessen; das fp32 von
+Granite wiegt 1.247.170.481 Byte, und die Probe braucht entsprechend mehr.
 
 **Wählen.** Die Präzision ist ein eigener Schlüssel, getrennt vom Profil
 (D-25-02). Empfohlen ist das Häkchen "Genaueres Suchmodell (fp32)" im Block
@@ -927,9 +985,9 @@ occ config:app:set findling model_precision --value=int8
 **Quelle.** Der Container lädt genau eine Datei, aus dem Release des Projekts
 auf GitHub, ohne Rückfall auf Hugging Face (D-25-05):
 
-- URL: `https://github.com/street1983nk/nextcloud-search/releases/download/model-e5-small-fp32-614241f/multilingual-e5-small-fp32-614241f.onnx`
-- sha256: `ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665`
-- Größe: 470.268.510 Byte
+- URL: `https://github.com/street1983nk/nextcloud-search/releases/download/model-granite-311m-fp32-8f039f2/granite-embedding-311m-multilingual-r2-fp32-8f039f2.onnx`
+- sha256: `75f9f258bf5013f5fe8a4dad61dd0fd16ac0cbaa7a106e3d3f41c2d04a42d541`
+- Größe: 1.247.170.481 Byte
 
 Eine Firewall muss dafür zwei Hosts freigeben: `github.com` und
 `release-assets.githubusercontent.com`, denn GitHub leitet den Download auf den
@@ -937,9 +995,9 @@ zweiten Host um. Die Datei wird als `model.onnx.part` geschrieben, beim Lesen
 gezählt und gehasht und erst nach passender Größe und passendem Digest
 umbenannt. Eine falsche oder abgebrochene Datei wird nie aktiv.
 
-**Ablagepfad.** `${APP_PERSISTENT_STORAGE}/models/multilingual-e5-small-fp32/model.onnx`,
+**Ablagepfad.** `${APP_PERSISTENT_STORAGE}/models/granite-embedding-311m-multilingual-r2-fp32/model.onnx`,
 im ExApp-Container also
-`/nc_app_findling_backend_data/models/multilingual-e5-small-fp32/model.onnx`.
+`/nc_app_findling_backend_data/models/granite-embedding-311m-multilingual-r2-fp32/model.onnx`.
 
 **Offline-Weg für abgeschottete Netze (D-25-06).** Die Datei kann von Hand in den
 Container gelegt werden. Der Container prüft sie gegen denselben sha256, bevor
@@ -947,14 +1005,14 @@ sie zählt, und fragt dafür kein Netz an:
 
 ```bash
 # auf einem Rechner mit Netz: laden und prüfen
-sha256sum multilingual-e5-small-fp32-614241f.onnx
-# ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665
+sha256sum granite-embedding-311m-multilingual-r2-fp32-8f039f2.onnx
+# 75f9f258bf5013f5fe8a4dad61dd0fd16ac0cbaa7a106e3d3f41c2d04a42d541
 
 # auf dem Docker-Host: ablegen und dem Container-Nutzer geben
-docker exec nc_app_findling_backend mkdir -p /nc_app_findling_backend_data/models/multilingual-e5-small-fp32
-docker cp multilingual-e5-small-fp32-614241f.onnx \
-    nc_app_findling_backend:/nc_app_findling_backend_data/models/multilingual-e5-small-fp32/model.onnx
-docker exec -u 0 nc_app_findling_backend chown -R 1000:1000 /nc_app_findling_backend_data/models/multilingual-e5-small-fp32
+docker exec nc_app_findling_backend mkdir -p /nc_app_findling_backend_data/models/granite-embedding-311m-multilingual-r2-fp32
+docker cp granite-embedding-311m-multilingual-r2-fp32-8f039f2.onnx \
+    nc_app_findling_backend:/nc_app_findling_backend_data/models/granite-embedding-311m-multilingual-r2-fp32/model.onnx
+docker exec -u 0 nc_app_findling_backend chown -R 1000:1000 /nc_app_findling_backend_data/models/granite-embedding-311m-multilingual-r2-fp32
 
 # danach fp32 wählen
 occ config:app:set findling model_precision --value=fp32
@@ -1001,4 +1059,4 @@ Verdikte sind eine geschlossene Menge:
 | `fp32_active_in_economy` | fp32 aktiv, das gewählte Profil ist Sparsam |
 
 Die Antwort nennt keinen Pfad, keinen Digest und keine URL, und sie liest die
-fp32-Datei nicht: eine offene Adminseite löst keine Prüfung von 470 MB aus.
+fp32-Datei nicht: eine offene Adminseite löst keine Prüfung von 1.247 MB aus.

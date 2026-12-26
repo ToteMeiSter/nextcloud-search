@@ -413,13 +413,13 @@ The model is not a package, so it gets its own table:
 
 | Item | Value |
 |---|---|
-| Model | `intfloat/multilingual-e5-small`, 384 dimensions, 512 token context |
-| Origin | HuggingFace, repository `intfloat/multilingual-e5-small`, read on 2026-09-04 |
-| Licence | **MIT** (HuggingFace API, `cardData.license = "mit"`, tag `license:mit`) |
-| Licence text in the image | `/usr/local/share/findling/COPYING.multilingual-e5-small` |
-| What is fetched at build time | `onnx/model.onnx` (470268510 bytes, fp32), `onnx/tokenizer.json`, `onnx/sentencepiece.bpe.model`, `config.json`, `tokenizer_config.json`, `special_tokens_map.json`, each checked against a SHA-256 written in `backend/Dockerfile` |
-| What is distributed | the **self quantised** int8 ONNX file plus the tokenizer and the configuration, under `/usr/local/share/findling/model`. The fp32 original stays in the build stage and never reaches the runtime image |
-| Why self quantised | the int8 file the upstream repository ships is `onnx/model_qint8_avx512_vnni.onnx`, and AVX512-VNNI is x86 only. On the ARM box this app targets it is unusable, so the build quantises `onnx/model.onnx` itself with `scripts/dev/quantize_model.py` |
+| Model | `onnx-community/granite-embedding-311m-multilingual-r2-ONNX` (quantised export of `ibm-granite/granite-embedding-311m-multilingual-r2`), 768 dimensions, 256 token input length |
+| Origin | HuggingFace, repository `onnx-community/granite-embedding-311m-multilingual-r2-ONNX`, revision `8f039f21d4181327268271bea4b11ddcc7eef88d`, read on 2026-12-26 |
+| Licence | **Apache-2.0** (HuggingFace API, `cardData.license = "apache-2.0"`, tag `license:apache-2.0`; the base model card names IBM Granite Embedding R2) |
+| Licence text in the image | `/usr/local/share/findling/COPYING.granite-embedding-311m` |
+| What is fetched at build time | `onnx/model_int8.onnx` (312556945 bytes, int8, byte for byte) and `tokenizer.json`, each checked against a SHA-256 written in `backend/Dockerfile` |
+| What is distributed | the upstream int8 ONNX file plus the tokenizer, under `/usr/local/share/findling/model` |
+| Why the shipped int8 | the model repository ships a platform neutral int8 quantisation (`onnx/model_int8.onnx`), so the build needs no quantisation step of its own and pins the exact bytes. `scripts/dev/quantize_model.py` stays as the tool for an fp32 to int8 path of a revision that ships no int8 file |
 
 One network library enters the image through `tokenizers` and is listed here
 because it is distributed too: `huggingface-hub` 1.30.0 (Apache-2.0). It is not
