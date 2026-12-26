@@ -50,7 +50,7 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   néerlandais, portugais (Portugal et Brésil) et chinois traditionnel (à
   partir de 1.7.0)
 - Langues de recherche : allemand et anglais par défaut, espagnol, italien,
-  néerlandais, portugais et tchèque disponibles
+  néerlandais, portugais, tchèque et russe disponibles
 
 ## Limites connues
 

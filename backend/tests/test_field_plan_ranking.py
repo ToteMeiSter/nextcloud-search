@@ -330,6 +330,15 @@ def test_czech_weighs_like_the_other_build_out_languages() -> None:
     assert BODY_BOOST["cs"] < BODY_BOOST["en"]
 
 
+def test_russian_weighs_like_the_other_build_out_languages() -> None:
+    # The Russian language addition joins at the weight of the build out
+    # languages, below body_en, by the same argument Czech joined at it: a
+    # language of the build out shape and no measured figure of its own before
+    # the live trial supplies one.
+    assert BODY_BOOST["ru"] == BODY_BOOST["es"]
+    assert BODY_BOOST["ru"] < BODY_BOOST["en"]
+
+
 def test_every_producible_plan_keeps_its_build_out_fields_below_english(probe_index: Index) -> None:
     # The same promise over every plan a directory can ask for, and not only over
     # the one set that happens to be in the table. A weight that is right in the
@@ -346,11 +355,12 @@ def test_every_producible_plan_keeps_its_build_out_fields_below_english(probe_in
                 continue
             assert plan.boosts[field] < plan.boosts[FIELD_BODY_EN], f"{field} weighs at least as much as body_en"
             checked += 1
-    # Five build out languages since plan 30-04 (cs joined the four), each of
-    # them in half of the sets that carry en: 5 * 2 ** (7 - 2). Written out so
+    # Six build out languages since the 2026-12 Russian addition (ru joined cs
+    # and the four of 1.3), each of them in half of the sets that carry en:
+    # 6 * 2 ** (8 - 2). Written out so
     # that a loop which silently stopped looking cannot pass as a loop that
     # looked and found nothing wrong.
-    assert checked == 160
+    assert checked == 384
 
 
 def test_the_two_hits_answer_the_question_through_chains_that_disagree(probe_index: Index) -> None:
@@ -371,6 +381,9 @@ def test_the_two_hits_answer_the_question_through_chains_that_disagree(probe_ind
         # "documents" nor "documento" and stays out of the disagreement: the
         # three against three above is untouched by the seventh field.
         "cs": [],
+        # The Russian stemmer matches Cyrillic endings only, so the Latin probe
+        # pair stays out of the disagreement exactly as it does for Czech.
+        "ru": [],
     }
 
 

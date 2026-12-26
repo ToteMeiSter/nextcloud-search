@@ -48,7 +48,7 @@ Das Modell bringen Sie mit, kein Inhalt verlässt Ihren Server.
   Italienisch, Niederländisch, Portugiesisch (Portugal und Brasilien) und
   Traditionelles Chinesisch (ab 1.7.0)
 - Suchsprachen: Deutsch und Englisch voreingestellt, Spanisch, Italienisch,
-  Niederländisch, Portugiesisch und Tschechisch verfügbar
+  Niederländisch, Portugiesisch, Tschechisch und Russisch verfügbar
 
 ## Bekannte Grenzen
 

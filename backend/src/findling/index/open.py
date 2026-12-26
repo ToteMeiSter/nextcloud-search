@@ -35,6 +35,7 @@ from findling.index.analyzer import (
     TOKENIZER_NAME,
     TOKENIZER_NL,
     TOKENIZER_PT,
+    TOKENIZER_RU,
     cached_german_analyzer,
     czech_analyzer,
     dutch_chain_for,
@@ -143,7 +144,7 @@ def stored_only_analyzer() -> TextAnalyzer:
 
 
 def open_index(path: Path, constituents: Sequence[str], *, dutch: str | None = None) -> Index:
-    """Create or open the index at ``path`` and register its nine analyzers.
+    """Create or open the index at ``path`` and register its ten analyzers.
 
     ``constituents`` is the prepared word list from
     :func:`findling.index.wordlist.load_constituents`; it decides how German text
@@ -197,6 +198,12 @@ def open_index(path: Path, constituents: Sequence[str], *, dutch: str | None = N
     # registered chain breaks every add_document, cs active or not. It costs
     # nothing, because the chain brings no automaton, only a folded stop list.
     index.register_tokenizer(TOKENIZER_CS, czech_analyzer())
+    # Russian (the 2026-12 language addition), registered whatever the language
+    # set says, for the reason the four of the v1.3 build out give above. It
+    # costs nothing, because the Snowball chains are compiled into tantivy and
+    # carry no data; the name comes from SNOWBALL_NAME, the single place where a
+    # field code turns into a tantivy language.
+    index.register_tokenizer(TOKENIZER_RU, snowball_analyzer(SNOWBALL_NAME["ru"]))
     index.register_tokenizer(TOKENIZER_NAME, name_analyzer())
     index.register_tokenizer(TOKENIZER_STORED_ONLY, stored_only_analyzer())
     return index

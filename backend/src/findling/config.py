@@ -55,7 +55,16 @@ LOGGER = logging.getLogger("findling.config")
 # field plan keeps reading a schema 2 directory through
 # findling.api.resources.QUERYABLE_SCHEMA_GENERATIONS. GOLD_V1_5 in the same test
 # file holds the step, GOLD_V1_3 stays as the witness of schema 2.
-SCHEMA_VERSION = 3
+#
+# It walked from 3 to 4 on 2026-12-26 with the Russian language addition: one
+# field, body_ru, joined (see findling.index.schema), the same rule as for
+# body_cs. An installation that does not name ru does not rebuild for it:
+# findling.store.repo.LEGACY_SCHEMA_STEPS carries the pairs ("3", "4"), ("2", "4")
+# and ("1", "4"), and the field plan keeps reading a schema 3 directory through
+# findling.api.resources.QUERYABLE_SCHEMA_GENERATIONS. GOLD_SCHEMA_4 in
+# backend/tests/test_upgrade_compatibility.py holds the step, GOLD_V1_5 stays as
+# the witness of schema 3.
+SCHEMA_VERSION = 4
 
 # Layout of the on disk index directory, including the tantivy index format.
 # tantivy 0.26.0 reports index_format v7 and does not promise stability across
@@ -161,7 +170,15 @@ LANGUAGE_ALLOWLIST = frozenset(
 # already carries byte for byte the same; "cs,de" reads as "de,cs". It has a
 # body field and a chain like the six before it, and no Snowball name: see
 # STEMMERLESS_LANGUAGES below.
-SUPPORTED_LANGUAGES = ("de", "en", "es", "it", "nl", "pt", "cs")
+#
+# ru joined behind cs in 2026-12 (the Russian language addition), by the same
+# rule: the end is the only place it could join, so "de,cs" and every other set
+# an installation already carries stays byte for byte the same. It is a Snowball
+# language like es, it, nl and pt (tantivy serves the russian stemmer and the
+# russian stop word list, which is why "russian" has stood in
+# LANGUAGE_ALLOWLIST since the allowlist was measured), and its tesseract name
+# is "rus" in TESSERACT_NAME below.
+SUPPORTED_LANGUAGES = ("de", "en", "es", "it", "nl", "pt", "cs", "ru")
 
 # The only place where a schema field code turns into a tantivy language name.
 # Every value here has to stand in LANGUAGE_ALLOWLIST above: an entry without
@@ -174,6 +191,7 @@ SNOWBALL_NAME = {
     "it": "italian",
     "nl": "dutch",
     "pt": "portuguese",
+    "ru": "russian",
 }
 
 # The product languages without a tantivy Snowball stemmer. Their chain comes
@@ -540,6 +558,7 @@ TESSERACT_NAME = {
     "nl": "nld",
     "pt": "por",
     "cs": "ces",
+    "ru": "rus",
 }
 
 # Pages per document before the OCR loop stops and the state becomes truncated.

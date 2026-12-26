@@ -28,9 +28,10 @@ Ten languages available is a feature; ten languages switched on for every
 existing installation is a slowdown nobody ordered.
 
 Since plan 18-09 the file carries a second pair, and it is the same shape of
-question asked one layer up: the body languages against the OCR languages. Six
-body languages are selectable since plan 18-02, three OCR languages are the
-factory setting, and the two are set separately. A body language with no scanner
+question asked one layer up: the body languages against the OCR languages. Seven
+body languages are selectable since the 2026-12 Russian language addition (ru,
+whose tesseract name rus is also the eleventh OCR pack), three OCR languages are
+the factory setting, and the two are set separately. A body language with no scanner
 behind it is the Buchstabensalat trap of the phase research: the scan is read
 with the wrong model, comes back as plausible looking rubbish, is indexed, is
 found, and nothing anywhere says the document was never readable. One line at
@@ -226,7 +227,8 @@ def test_every_body_language_has_a_tesseract_name_and_every_name_is_installed() 
     assert set(TESSERACT_NAME.values()) <= set(OCR_LANGUAGE_ALLOWLIST)
 
     # The staged probe, because a gate whose red state is never produced is a
-    # gate nobody has tested: a seventh body language added to the list alone.
+    # gate nobody has tested: a body language outside the product added to the
+    # list alone.
     assert _uncovered((*SUPPORTED_LANGUAGES, "fi"), TESSERACT_NAME) == {"fi"}
 
 

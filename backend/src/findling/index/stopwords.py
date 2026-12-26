@@ -17,6 +17,11 @@ Spanish, 10 Italian and 30 Portuguese stop words would leak into the index as
 ordinary terms, in both spellings. This module is the 117 entries that close
 that hole. Dutch has no accented entry, English has none either, so both are
 empty here, and an empty custom stop word filter is measured to be a no-op.
+Russian has none either, for a simpler reason: the built in list is Cyrillic
+and the fold moves Latin diacritics only, so every entry matches itself after
+the chain has run. Its entry below was derived by the same generator run over
+the same pinned list in 2026-12 with the Russian language addition, and is the
+empty tuple for that measured reason.
 
 Every entry is ASCII by construction: it is the folded form of an entry of the
 built in list. Accents appear nowhere in this file, not even in a literal, which
@@ -180,6 +185,11 @@ FOLDED_STOPWORDS: Final[dict[str, tuple[str, ...]]] = {
         "terao",
         "teriamos",
     ),
+    # Derived, never hand written: the run of scripts/dev/stopword_supplement.py
+    # over the pinned tag for russian answers 159 entries and an empty
+    # supplement, because the Cyrillic list carries no accented entry the fold
+    # could tear away from the built in filter.
+    "russian": (),
 }
 
 

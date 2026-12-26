@@ -3220,16 +3220,27 @@ PHP_TREE_HASH_TODAY = "bdef3ea91af541b13625ac97a9150b4f3ed07d8de760d54f6724f829b
 # 9af19b73 with 83 files (positive control). The PHP pair does not move: no
 # *.php file under php/ changed.
 #
-# Moved on 2026-12-26 by the review of the same Russian OCR change: config.py
-# no longer says that rus is also the tesseract name of a body language, a
-# sentence that named a pairing this branch does not carry (the body language
-# half is a separate change on top of this one). Comment only, no behavior. No
-# file came or went, so PACKAGE_FILES_TODAY stays at 83. The recipe over the
-# working tree gave 52ec65a8; the recipe over git archive of 65c6c50a, the
-# last commit before this change, gave 3660e2af with 83 files (positive
+# Moved on 2026-12-26 by the review of the Russian OCR change: config.py
+# of the OCR half stopped saying that rus is also the tesseract name of a body
+# language, a sentence that named a pairing that branch does not carry; the
+# pairing belongs to this change, which adds ru to TESSERACT_NAME and says so
+# beside SUPPORTED_LANGUAGES. Comment only, no behavior. The recipe over git
+# archive of 65c6c50a, the last commit of the OCR half before that review,
+# gave 3660e2af with 83 files.
+#
+# Moved on 2026-12-26 by the Russian lexical language (the search half of the
+# same Russian language request): config.py raises SCHEMA_VERSION to 4, adds ru to
+# SUPPORTED_LANGUAGES, SNOWBALL_NAME and TESSERACT_NAME, index/schema.py grows
+# body_ru, index/open.py registers its chain (ten registrations),
+# index/analyzer.py names TOKENIZER_RU, index/stopwords.py carries the empty
+# russian supplement, store/repo.py the pairs to schema 4 and api/resources.py
+# QUERYABLE_SCHEMA_GENERATIONS "4", query/rewrite.py the weight of ru. No file
+# came or went, so PACKAGE_FILES_TODAY stays at 83. The recipe over the working
+# tree gave 7e3e5661; the recipe over git archive of 44a2cb65, the commit of
+# the OCR half after its review, gave 52ec65a8 with 83 files (positive
 # control). The PHP pair does not move: no *.php file under php/ changed.
 PACKAGE_FILES_TODAY = 83
-PACKAGE_TREE_HASH_TODAY = "52ec65a8b315721ead988027495e5582f0b77b022298d330b537046b746a1ce4"
+PACKAGE_TREE_HASH_TODAY = "7e3e566108333c32624d76e2a26e85ad14db33dcf09e18503e37d9e8886f33a4"
 
 # The raw reading of the run, so that the constant above cannot drift away from
 # the file it was read out of.

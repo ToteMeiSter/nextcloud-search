@@ -114,8 +114,11 @@ EXPECTED_SNOWBALL_CHAIN = [
 # test_a_non_empty_english_supplement_would_move_the_shipped_chain.
 FOLDED_SUPPLEMENT_SHA256 = "d056d4597f989c7e03113c529c92cef980254f72c4d4e5deace4588ea033311a"
 
-# The measured sizes per language, from the same run.
-EXPECTED_SUPPLEMENT_SIZES = {"english": 0, "spanish": 77, "italian": 10, "dutch": 0, "portuguese": 30}
+# The measured sizes per language, from the same run. Russian joined in
+# 2026-12 with the Russian language addition, derived by the same generator
+# over the same pinned list: 159 entries, none of which the fold moves, so the
+# supplement is empty and the digest below does not move with it.
+EXPECTED_SUPPLEMENT_SIZES = {"english": 0, "spanish": 77, "italian": 10, "dutch": 0, "portuguese": 30, "russian": 0}
 
 # The vocabulary the no-op proof runs. English stop words, ordinary words, a
 # word longer than MAX_TOKEN_CHARS, an accented one and a digit group, because a
@@ -177,6 +180,39 @@ def test_the_dutch_accent_case_leaves_no_rubbish_token() -> None:
 
     assert chain.analyze("één") == []
     assert chain.analyze("een") == []
+
+
+def test_the_russian_chain_stems_the_case_endings() -> None:
+    # The case the Russian language addition exists for: the inflection pair of
+    # a common noun has to land on one term, so a search for one form finds the
+    # document written with the other. The Snowball stemmer of tantivy serves
+    # russian, the built in stop word list is Cyrillic and drops its entries
+    # unchanged, and the supplement is empty for the measured reason the
+    # constant in findling.index.stopwords carries.
+    chain = snowball_analyzer("russian")
+
+    assert chain.analyze("договора") == chain.analyze("договор")
+    assert chain.analyze("договору") == chain.analyze("договор")
+    assert chain.analyze("договоры") == chain.analyze("договор")
+    assert chain.analyze("Договор") == chain.analyze("договор")
+    assert chain.analyze("года") == chain.analyze("год")
+    assert chain.analyze("договор") != []
+
+    # And the stop word half: "и" is in the built in list and leaves no token.
+    assert chain.analyze("и") == []
+
+
+def test_the_russian_chain_folds_nothing_and_that_is_documented() -> None:
+    # The honest limit of the chain: ascii_fold moves Latin diacritics only, so
+    # the two spellings of the same word, with yo and with ye, stay two terms.
+    # This is the documented behaviour of every Snowball chain here (see the
+    # known limits of docs/language-analyzers.md), named by a test so that a
+    # later fold change has to face it.
+    chain = snowball_analyzer("russian")
+
+    assert chain.analyze("счёт") != chain.analyze("счет")
+    assert chain.analyze("счёт") != []
+    assert chain.analyze("счет") != []
 
 
 def test_the_factory_refuses_a_language_outside_the_allowlist() -> None:

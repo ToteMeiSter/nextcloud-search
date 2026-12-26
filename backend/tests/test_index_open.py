@@ -72,6 +72,7 @@ from findling.index.schema import (
     FIELD_BODY_IT,
     FIELD_BODY_NL,
     FIELD_BODY_PT,
+    FIELD_BODY_RU,
     FIELD_EXT,
     FIELD_FILE_ID,
     FIELD_MTIME,
@@ -196,12 +197,14 @@ def test_reopen_answers_the_same_query(index_dir: Path) -> None:
     assert _hits(reopened, "frist") == 1
 
 
-def test_the_schema_carries_exactly_the_fourteen_documented_fields() -> None:
-    # Nine until 2026-09-24, thirteen until plan 30-04, fourteen since: the four
-    # body fields of the v1.3 languages and body_cs of v1.5 sit between body_en
-    # and mtime, which is schema field order and therefore the order of this
-    # tuple as well. The thirteen of schema 2 stand frozen in
-    # tests/test_schema_generations.py as FIELDS_SCHEMA_2.
+def test_the_schema_carries_exactly_the_fifteen_documented_fields() -> None:
+    # Nine until 2026-09-24, thirteen until plan 30-04, fourteen until the
+    # 2026-12 Russian addition, fifteen since: the four body fields of the v1.3
+    # languages, body_cs of v1.5 and body_ru of the Russian language addition
+    # sit between body_en and mtime, which is schema field order and therefore
+    # the order of this tuple as well. The thirteen of schema 2 stand frozen in
+    # tests/test_schema_generations.py as FIELDS_SCHEMA_2, the fourteen of
+    # schema 3 as FIELDS_SCHEMA_3.
     assert FIELDS == (
         FIELD_FILE_ID,
         FIELD_STORAGE_ID,
@@ -216,10 +219,11 @@ def test_the_schema_carries_exactly_the_fourteen_documented_fields() -> None:
         FIELD_BODY_NL,
         FIELD_BODY_PT,
         FIELD_BODY_CS,
+        FIELD_BODY_RU,
         FIELD_MTIME,
     )
-    assert len(FIELDS) == 14
-    assert len(set(FIELDS)) == 14
+    assert len(FIELDS) == 15
+    assert len(set(FIELDS)) == 15
 
 
 def test_the_body_field_map_and_the_language_names_carry_the_same_codes() -> None:
@@ -234,7 +238,7 @@ def test_the_body_field_map_and_the_language_names_carry_the_same_codes() -> Non
     # Since plan 30-04 one code reaches its chain without a Snowball name: cs,
     # through czech_analyzer. SNOWBALL_NAME is therefore BODY_FIELD minus the
     # stemmerless codes, in the same order, and BODY_FIELD is SUPPORTED_LANGUAGES.
-    assert tuple(BODY_FIELD) == ("de", "en", "es", "it", "nl", "pt", "cs")
+    assert tuple(BODY_FIELD) == ("de", "en", "es", "it", "nl", "pt", "cs", "ru")
     assert tuple(BODY_FIELD) == SUPPORTED_LANGUAGES
     assert tuple(SNOWBALL_NAME) == tuple(code for code in BODY_FIELD if code not in STEMMERLESS_LANGUAGES)
     assert tuple(BODY_FIELD.values()) == FIELDS[FIELDS.index(FIELD_BODY_DE) : FIELDS.index(FIELD_MTIME)]
@@ -306,6 +310,39 @@ def test_body_cs_answers_on_its_own_chain(index_dir: Path) -> None:
     assert _hits(index, "smlouve", [FIELD_BODY_CS]) == 1
     assert _hits(index, "rizeni", [FIELD_BODY_CS]) == 1
     assert _hits(index, "smlouva", [FIELD_BODY_CS]) == 0
+
+
+def test_body_ru_is_an_unstored_field_on_the_russian_chain(index_dir: Path) -> None:
+    # The 2026-12 Russian language addition: its own body field, read off the
+    # meta.json tantivy wrote and not off the builder, so that what is held is
+    # the layout on disk. Not stored, like every body field but the German one,
+    # and analysed by the chain named ru, the ordinary Snowball chain.
+    index = open_index(index_dir, CONSTITUENTS)
+    _write(index)
+    meta = json.loads((index_dir / "meta.json").read_text(encoding="utf-8"))
+    entry = next(field for field in meta["schema"] if field["name"] == FIELD_BODY_RU)
+
+    assert entry["options"]["stored"] is False
+    assert entry["options"]["indexing"]["tokenizer"] == "ru"
+
+
+def test_body_ru_answers_on_its_own_chain(index_dir: Path) -> None:
+    # The inflection pair, the case the language exists for: an index written
+    # with the genitive finds the query in another case form, because the
+    # Snowball stemmer folds both onto the same term.
+    index = open_index(index_dir, CONSTITUENTS)
+    writer = index.writer(heap_size=15_000_000, num_threads=1)
+    document = Document()
+    document.add_unsigned(FIELD_FILE_ID, 1)
+    document.add_text(FIELD_BODY_RU, "Договор поставки товара на склад")
+    writer.add_document(document)
+    writer.commit()
+    writer.wait_merging_threads()
+    index.reload()
+
+    assert _hits(index, "договора", [FIELD_BODY_RU]) == 1
+    assert _hits(index, "договору", [FIELD_BODY_RU]) == 1
+    assert _hits(index, "склада", [FIELD_BODY_RU]) == 1
 
 
 @pytest.mark.parametrize("code", sorted(STEMMERLESS_LANGUAGES))
@@ -524,7 +561,7 @@ def test_the_schema_does_not_change_with_the_language_setting(monkeypatch: pytes
         index = open_index(index_dir, CONSTITUENTS)
         _write(index, body_en="The notice period is three months.")
 
-        assert len(FIELDS) == 14
+        assert len(FIELDS) == 15
         assert _hits(index, "notice", [FIELD_BODY_EN]) == 1
     finally:
         settings.cache_clear()
@@ -664,11 +701,12 @@ def test_the_only_index_opened_without_a_word_list_is_never_asked_a_question() -
 # that stopped importing has to be a red gate and not an error in collection.
 OPENING_SOURCE = PACKAGE_ROOT / OPENING_MODULE
 
-# Seven body chains (cs since plan 30-04), the file name chain, the chain that
-# indexes nothing. Not a tautology, a ratchet: eight means a body field whose
+# Eight body chains (ru since the 2026-12 Russian addition, cs since plan
+# 30-04), the file name chain, the chain that
+# indexes nothing. Not a tautology, a ratchet: nine means a body field whose
 # chain nobody registered and therefore a writer that raises on every document,
-# ten means a name the schema does not persist and that nothing can ever ask for.
-EXPECTED_REGISTRATIONS = 9
+# eleven means a name the schema does not persist and that nothing can ever ask for.
+EXPECTED_REGISTRATIONS = 10
 
 
 def registrations_of_open_index(source: str, filename: str = OPENING_MODULE) -> tuple[list[int], list[int]]:
@@ -752,7 +790,7 @@ def test_the_registration_reader_fires_on_a_staged_sample() -> None:
     assert elsewhere == ([], []), elsewhere
 
 
-def test_open_index_registers_nine_chains_and_hangs_none_of_them_on_a_condition() -> None:
+def test_open_index_registers_ten_chains_and_hangs_none_of_them_on_a_condition() -> None:
     free, conditional = registrations_of_open_index(OPENING_SOURCE.read_text(encoding="utf-8"))
 
     assert conditional == [], (
@@ -1404,7 +1442,9 @@ def test_an_update_across_an_excused_schema_step_lets_the_crawl_carry_on(tmp_pat
     """
     store, first = _a_1_4_2_crawl_under_way(tmp_path)
     expected = expected_versions(DIGEST, LANGUAGES)
-    assert expected[SCHEMA_MARK] == "3"
+    # "4" since the 2026-12 Russian language addition; the pair that excuses the
+    # distance from the schema 2 crawl moved with it, ("2", "4").
+    assert expected[SCHEMA_MARK] == "4"
 
     try:
         assert start_rebuild_on_drift(store, expected, answered_elsewhere=MARKS_A_REBUILD_ANSWERS) is None

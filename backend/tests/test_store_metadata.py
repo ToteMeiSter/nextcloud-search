@@ -2533,7 +2533,7 @@ def test_a_language_line_that_moved_away_from_the_limitations_is_reported() -> N
     source = README.read_text(encoding="utf-8")
     language = (
         "- Search languages: German and English by default, Spanish, Italian, Dutch,\n"
-        "  Portuguese and Czech available\n"
+        "  Portuguese, Czech and Russian available\n"
     )
     assert language in source
     moved = source.replace(language, "", 1).replace(

@@ -1,9 +1,9 @@
-"""The fourteen fields of the index, with the reason for every column of the table.
+"""The fifteen fields of the index, with the reason for every column of the table.
 
 A tantivy schema is written once and read for the lifetime of the index: a field
 that is added later means a reindex, and a field that is stored without being
 needed is paid for on every disk of every installation. So this module is a table
-with fourteen rows and a line of reasoning per row, and nothing else.
+with fifteen rows and a line of reasoning per row, and nothing else.
 
 Four of the six body fields arrived on 2026-09-24 with the language build out of
 v1.3, under owner decision E-17-2 option a of 2026-09-23: the schema carries all
@@ -17,6 +17,15 @@ stemmer, and the same rule as above, so that switching cs on later is a filling
 question as well. Installations of schema 2 keep their thirteen fields until a
 rebuild runs anyway; the pair ("2", "3") of findling.store.repo.LEGACY_SCHEMA_STEPS
 is what keeps the step itself from forcing one.
+
+The eighth body field, body_ru, arrived on 2026-12-26 with the Russian language
+addition, the first schema step after v1.5: Russian on the ordinary Snowball
+chain (es, it, nl and pt shape, see findling.index.analyzer.snowball_analyzer),
+and the same rule as above, so that switching ru on later is a filling question
+as well. Installations of schema 3 keep their fourteen fields until a rebuild
+runs anyway; the pairs ("3", "4"), ("2", "4") and ("1", "4") of
+findling.store.repo.LEGACY_SCHEMA_STEPS are what keep the step itself from
+forcing one.
 
 Three decisions carry real cost and are therefore measured rather than argued.
 
@@ -63,6 +72,7 @@ from findling.index.analyzer import (
     TOKENIZER_NAME,
     TOKENIZER_NL,
     TOKENIZER_PT,
+    TOKENIZER_RU,
 )
 
 FIELD_FILE_ID: Final = "file_id"
@@ -78,6 +88,7 @@ FIELD_BODY_IT: Final = "body_it"
 FIELD_BODY_NL: Final = "body_nl"
 FIELD_BODY_PT: Final = "body_pt"
 FIELD_BODY_CS: Final = "body_cs"
+FIELD_BODY_RU: Final = "body_ru"
 FIELD_MTIME: Final = "mtime"
 
 # In schema order. Callers that build documents read the names from here, because
@@ -98,6 +109,7 @@ FIELDS: Final = (
     FIELD_BODY_NL,
     FIELD_BODY_PT,
     FIELD_BODY_CS,
+    FIELD_BODY_RU,
     FIELD_MTIME,
 )
 
@@ -115,6 +127,7 @@ BODY_FIELD: Final = {
     "nl": FIELD_BODY_NL,
     "pt": FIELD_BODY_PT,
     "cs": FIELD_BODY_CS,
+    "ru": FIELD_BODY_RU,
 }
 
 # Built into tantivy: one token, the whole field, unchanged. The right choice for
@@ -188,6 +201,11 @@ def build_schema() -> Schema:
     # findling.index.analyzer.czech_analyzer), and not stored like every body
     # field but the German one.
     builder.add_text_field(FIELD_BODY_CS, stored=False, tokenizer_name=TOKENIZER_CS)
+    # Russian, the eighth body field and the first schema step after v1.5. The
+    # ordinary Snowball chain (es, it, nl and pt shape) and not stored like every
+    # body field but the German one; see the module docstring for the schema
+    # step and the pairs that keep it from forcing a rebuild.
+    builder.add_text_field(FIELD_BODY_RU, stored=False, tokenizer_name=TOKENIZER_RU)
     # Display today, sorting and since/until later. Fast rather than indexed: a
     # range over a column is what a date filter needs, a term is not.
     builder.add_integer_field(FIELD_MTIME, stored=True, indexed=False, fast=True)

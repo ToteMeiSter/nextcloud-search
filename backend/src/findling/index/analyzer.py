@@ -158,6 +158,11 @@ TOKENIZER_PT = "pt"
 # not by snowball_analyzer, because tantivy carries neither a Czech stemmer nor
 # a Czech stop word list.
 TOKENIZER_CS = "cs"
+# The Russian chain of the 2026-12 language addition, in every respect of the
+# es/it/nl/pt shape: built by snowball_analyzer out of SNOWBALL_NAME["ru"], so
+# there is no second spelling of it here either. The name is the field code and
+# never the Snowball language, for the reason the four above give.
+TOKENIZER_RU = "ru"
 TOKENIZER_NAME = "name"
 
 # Longest token that may reach the index. Generous on purpose: it exists to stop

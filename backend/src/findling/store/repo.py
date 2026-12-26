@@ -161,12 +161,25 @@ _SCHEMA_MARK: Final = "schema_version"
 # exactly the full rebuild that ("1", "2") prevents, for the same reason and with
 # the same inclusion behind it.
 #
+# The three steps to schema 4 were written down on 2026-12-26 with the Russian
+# language addition, the first schema step after v1.5 (SCHEMA_VERSION 3 to 4,
+# body_ru; see findling.index.schema).
+#
+# ("3", "4"): schema 4 adds the one field body_ru and drops none, the same
+# inclusion as ("2", "3"), with FIELDS_SCHEMA_3 frozen as the fourteen names
+# every installation since 1.5.0 carries. The empty body_ru of a schema 3
+# directory is reached only once ru is switched on, which is a drift of the
+# language mark and starts the rebuild on its own.
+#
+# ("2", "4") and ("1", "4"): an installation that skipped a release goes
+# straight over, for the same reason ("1", "3") exists.
+#
 # Pairs and not a comparison of numbers, and that is the whole ratchet. A
-# schema 4 that drops a field would inherit nothing from this line: whoever
+# schema 5 that drops a field would inherit nothing from this line: whoever
 # raises the mark again has to write the new pair down here and say in the same
 # commit why the older layout still answers. A rule of the shape
 # int(stored) < int(expected) would excuse that raise silently.
-LEGACY_SCHEMA_STEPS: Final = frozenset({("1", "2"), ("2", "3"), ("1", "3")})
+LEGACY_SCHEMA_STEPS: Final = frozenset({("1", "2"), ("2", "3"), ("1", "3"), ("3", "4"), ("2", "4"), ("1", "4")})
 
 # Where the redelivery of the vector stock has got to, or an empty value when no
 # redelivery is running.

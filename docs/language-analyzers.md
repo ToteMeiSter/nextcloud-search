@@ -70,7 +70,8 @@ installation that was left alone, not at one that failed to migrate.
 
 **The body languages and the OCR languages are two settings, and they are set
 separately.** `FINDLING_LANGUAGES` decides which analysis chains an index
-carries: `de`, `en`, `es`, `it`, `nl`, `pt`, `cs`, factory setting `de,en`.
+carries: `de`, `en`, `es`, `it`, `nl`, `pt`, `cs`, `ru`, factory setting
+`de,en`.
 `FINDLING_OCR_LANGUAGES` decides which models tesseract loads when it reads a
 scan: `deu`, `eng`, `fra`, `spa`, `ita`, `nld`, `por`, `dan`, `est`, `ces`,
 `rus`, factory setting `deu+eng+fra`. Neither follows the other, and that is deliberate: an
@@ -495,6 +496,69 @@ measured what a 1.4.2 container does with an index directory or a `state.db`
 written by 1.5.0, and this page therefore makes no statement about it, in either
 direction. The way back is the usual backup of the app data volume
 (`APP_PERSISTENT_STORAGE`) taken before the upgrade.
+
+## Russian
+
+Since the 2026-12 language addition `ru` is the eighth search language. It is a
+Snowball language of the es/it/nl/pt shape: `findling.index.analyzer.snowball_analyzer`
+builds its chain out of `SNOWBALL_NAME["ru"] = "russian"`, and tantivy carries
+both halves, the Russian stemmer and the Russian stop word list (159 entries).
+`russian` has stood in `LANGUAGE_ALLOWLIST` since the allowlist was measured
+against the engine; the addition turned it into a product language.
+
+**Switching it on.** `FINDLING_LANGUAGES=de,en,ru` (or `de,ru`) and a container
+restart, exactly as for every other language above. The difference of the
+language mark starts the rebuild, and the rebuild re-analyses the stored German
+body text (`body_de`, the only stored copy of the extracted text) into the
+fifteenth field `body_ru`. No file is read from Nextcloud again, no page goes
+through OCR again and no vector is computed again. Russian scans need the
+second variable as well: `FINDLING_OCR_LANGUAGES=deu+rus` (the `rus` traineddata
+is the eleventh OCR pack, see `docs/ocr.md`). The switch cases run against the
+real band run in `backend/tests/test_russian_switch.py`.
+
+**Switching it off rebuilds as well.** Taking `ru` out of the set is a
+difference of the language mark like any other, so the rebuild runs again, the
+index directory keeps the field `body_ru` in its schema and leaves it empty.
+
+**An installation that never names `ru` is left alone.** The fifteenth field
+moves `findling.config.SCHEMA_VERSION` from 3 to 4, and the upgrade still
+starts no rebuild on its own: the pairs ("3", "4"), ("2", "4") and ("1", "4")
+of `findling.store.repo.LEGACY_SCHEMA_STEPS` read the stored mark as legacy,
+and the reading side accepts the generations 2, 3 and 4. The schema mark moves
+to 4 at the end of the first rebuild and at no earlier moment.
+
+**The chain.**
+
+```text
+simple -> lowercase -> ascii_fold -> stopword(russian) -> custom_stopword(empty)
+       -> remove_long(48) -> stemmer(russian)
+```
+
+The supplement is the empty tuple, derived by the same generator run over the
+same pinned tantivy list: the built in Russian list is Cyrillic and the fold
+moves Latin diacritics only, so no entry of it can be torn away from the built
+in stop word filter. What the chain means for a search, held by
+`backend/tests/test_language_analyzers.py` and `backend/tests/test_russian_switch.py`:
+
+| Case | Terms under the shipped chain | Meet |
+|---|---|---|
+| `договор` / `договора` / `договору` / `договоры` / `Договор` | `договор` five times | yes, the inflection pair |
+| `год` / `года` / `году` | `год` three times | yes |
+| `и`, `на`, `не` | no token | stop words |
+| `счёт` / `счет` | `счёт` against `счет` | **no, the fold moves Latin diacritics only (known limit)** |
+
+**Space.** One more filled chain, measured on 2026-12-26 through the real
+schema layout and tantivy's own writer, `de,en` against `de,en,ru` on the same
+documents: 0.099 over 2000 documents of synthetic Russian word list text (10.0
+million characters), where `cs` grows the same directory by 0.174 on the same
+text. Russian costs less than Czech on the same text, because the stemmer
+folds the case endings into fewer terms. The rebuild reserves 0.40 per newly
+filled language before it starts (`findling.index.rebuild.GROWTH_PER_LANGUAGE`),
+so the space check for Russian is the same as for every other language. Real
+corpus numbers are a matter of the live trial and are not claimed here.
+
+**Weight.** `body_ru` joins `BODY_BOOST` at 0.6, the weight of the build out
+languages, below `body_en` at 0.8, by the same argument Czech joined there.
 
 ## Known limits
 

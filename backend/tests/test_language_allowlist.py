@@ -148,6 +148,31 @@ def test_czech_can_be_switched_on_and_normalises_behind_the_others(
         settings.cache_clear()
 
 
+@pytest.mark.parametrize(
+    ("configured", "expected"),
+    [
+        ("ru,de", ("de", "ru")),
+        ("de,ru", ("de", "ru")),
+        ("de,en,ru", ("de", "en", "ru")),
+        ("cs,ru", ("cs", "ru")),
+        ("ru", ("ru",)),
+    ],
+)
+def test_russian_can_be_switched_on_and_normalises_behind_the_others(
+    monkeypatch: pytest.MonkeyPatch, configured: str, expected: tuple[str, ...]
+) -> None:
+    # ru joined behind cs at the end of SUPPORTED_LANGUAGES, so the normalised
+    # marker of every language set an installation already carries stays byte
+    # for byte the same, and "ru,de" reads as "de,ru" while "cs,ru" keeps its
+    # order: cs stood in the tuple before ru joined.
+    monkeypatch.setenv("FINDLING_LANGUAGES", configured)
+    settings.cache_clear()
+    try:
+        assert settings().languages == expected
+    finally:
+        settings.cache_clear()
+
+
 def test_the_guard_sees_a_language_with_a_stemmer_but_no_stop_word_list() -> None:
     # A gate whose red state is never produced is a gate nobody has tested. This
     # is that red state, staged rather than described: the same language passes
@@ -159,20 +184,23 @@ def test_the_guard_sees_a_language_with_a_stemmer_but_no_stop_word_list() -> Non
     assert MUTATED_LANGUAGE not in LANGUAGE_ALLOWLIST
 
 
-def test_the_thirteen_hold_and_the_seven_are_a_true_subset() -> None:
+def test_the_thirteen_hold_and_the_eight_are_a_true_subset() -> None:
     # Thirteen, and the number is the assertion. It is not a taste decision that
     # may drift with the next language somebody wants: it is the size of the
     # intersection the engine serves, and a fourteenth entry means the engine
     # grew one, which is a measurement somebody has to redo and defend.
     assert len(LANGUAGE_ALLOWLIST) == 13
 
-    # Seven body fields since plan 30-04, six of them through Snowball and Czech
-    # through its own factory, at the end of the tuple. The six Snowball names
-    # stay a true subset of the thirteen: the product may never offer a language
-    # the engine refuses, and the allowlist has to stay the larger of the two,
+    # Eight body fields since the 2026-12 Russian addition, seven of them
+    # through Snowball and Czech through its own factory. Russian is the seventh
+    # Snowball name; cs stays the only stemmerless code, second to last in the
+    # tuple, and ru joined behind it at the end. The seven Snowball names stay a
+    # true subset of the thirteen: the product may never offer a language the
+    # engine refuses, and the allowlist has to stay the larger of the two,
     # because it is the set the chain factory validates against and not the set
     # it ships.
-    assert len(SUPPORTED_LANGUAGES) == 7
-    assert SUPPORTED_LANGUAGES[-1] == "cs"
-    assert len(SNOWBALL_NAME) == 6
+    assert len(SUPPORTED_LANGUAGES) == 8
+    assert SUPPORTED_LANGUAGES[-1] == "ru"
+    assert SUPPORTED_LANGUAGES[-2] == "cs"
+    assert len(SNOWBALL_NAME) == 7
     assert set(SNOWBALL_NAME.values()) < set(LANGUAGE_ALLOWLIST)

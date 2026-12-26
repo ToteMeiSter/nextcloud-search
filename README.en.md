@@ -46,7 +46,7 @@ You bring the model, and no content leaves your server.
 - Interface in nine languages: English, German, French, Spanish, Italian,
   Dutch, Portuguese (Portugal and Brazil) and Traditional Chinese (from 1.7.0)
 - Search languages: German and English by default, Spanish, Italian, Dutch,
-  Portuguese and Czech available
+  Portuguese, Czech and Russian available
 
 ## Known limitations
 
