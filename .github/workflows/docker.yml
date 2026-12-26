@@ -51,7 +51,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/street1983nk/findling_backend
+  IMAGE: ghcr.io/ToteMeiSter/findling_backend
 
 jobs:
   build:
@@ -711,4 +711,4 @@ jobs:
       - name: Say what still needs a human
         run: |
           echo "If this is the first push, set the ghcr package findling_backend to public:"
-          echo "https://github.com/users/street1983nk/packages/container/findling_backend/settings"
+          echo "https://github.com/users/ToteMeiSter/packages/container/findling_backend/settings"
