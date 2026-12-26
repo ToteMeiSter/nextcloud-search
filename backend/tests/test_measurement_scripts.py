@@ -3213,7 +3213,7 @@ PHP_TREE_HASH_TODAY = "bdef3ea91af541b13625ac97a9150b4f3ed07d8de760d54f6724f829b
 # sed (CRLF to LF) and sha256sum over the same tree gave 9af19b73 as well; the recipe over
 # e393e565, the last commit before this change, gave 41604aec with 83 files (positive control).
 #
-# Moved on 2026-12-26 by the model decision (card 6646-2): the embedding model moves from
+# Moved on 2026-12-26 by the model decision of 2026-12-26: the embedding model moves from
 # intfloat/multilingual-e5-small to granite-embedding-311m-multilingual-r2 - embed/model.py
 # (prefix constants, DIMENSIONS, first token pooling), store/vectors.py (EMBEDDING_DIMENSIONS,
 # EMBEDDING_MODEL, the width migration), store/vectors.sql, config.py (256 token window),

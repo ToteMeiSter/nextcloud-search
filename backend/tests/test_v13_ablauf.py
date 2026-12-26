@@ -834,7 +834,7 @@ def test_the_run_plan_e1_holds_the_constants_of_the_code_and_of_the_run_script()
     adapting the expectation after the measurement. So the constants the code
     moved after the trip are read from their witnesses, not from the code:
     SCHEMA_VERSION (2 -> 3 in plan 30-04, body_cs) from GOLD_V1_3, and the
-    embedding mark (the model decision of 26.12.2026, card 6646-2) from
+    embedding mark (the model decision of 2026-12-26) from
     MARK_OF_V1_3. The other constants did not move and are still read from the
     code.
     """
@@ -853,7 +853,7 @@ def test_the_run_plan_e1_holds_the_constants_of_the_code_and_of_the_run_script()
         # The embedding mark moved twice after the trip: SCHEMA_VERSION style,
         # it is read from MARK_OF_V1_3, the witness of the mark the v1.3 code
         # and the run script carried, not from the code (the second move is the
-        # model decision of 26.12.2026, card 6646-2).
+        # model decision of 2026-12-26).
         f"embedding_version={MARK_OF_V1_3}",
         "languages=de,en",
     }

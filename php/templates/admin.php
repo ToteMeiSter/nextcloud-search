@@ -301,7 +301,7 @@ $hasEngineWord = $engineState !== '';
 // precision, AdminViewService hands that over as null, and the line stays
 // hidden. The progress reads the two counters the share line above reads, and
 // it needs the same denominator: without one the line names the model alone.
-$modelNames = ['int8' => 'e5-small int8', 'fp32' => 'e5-small fp32'];
+$modelNames = ['int8' => 'granite-embedding-311m-multilingual-r2 int8', 'fp32' => 'granite-embedding-311m-multilingual-r2 fp32'];
 $precisionActive = is_string($backend['precisionActive'] ?? null) ? $backend['precisionActive'] : '';
 $modelName = $modelNames[$precisionActive] ?? '';
 $reembedRunning = ($backend['reembedRunning'] ?? null) === true;

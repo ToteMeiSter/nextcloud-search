@@ -314,7 +314,7 @@ final class AdminViewServiceTest extends TestCase {
 		return [
 			'no answer at all' => [[]],
 			'an answer of an older container' => [['indexed' => 3, 'engineState' => 'loaded']],
-			'a model that is a string' => [['model' => 'e5-small fp32']],
+			'a model that is a string' => [['model' => 'granite-embedding-311m-multilingual-r2 fp32']],
 			'a model that is a number' => [['model' => 3]],
 			'a model without the two fields' => [['model' => ['precisionChosen' => 'fp32']]],
 		];
@@ -683,7 +683,7 @@ final class AdminViewServiceTest extends TestCase {
 	}
 
 	public function testTheFp32DownloadSizeIsTheReleaseSize(): void {
-		self::assertSame(470268510, AdminViewService::FP32_DOWNLOAD_BYTES);
+		self::assertSame(1247170481, AdminViewService::FP32_DOWNLOAD_BYTES);
 	}
 
 	// -- the class of the reader error of one file (plan 29-06, D-29-09) ------

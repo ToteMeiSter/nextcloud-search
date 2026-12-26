@@ -340,7 +340,7 @@ Seite zeigt dann die siebte Zeile.
 Im Block "auffindbar nach Bedeutung" steht seit 1.4 eine weitere Zeile
 (D-25-08, D-25-13), zum Beispiel:
 
-> Modell: e5-small fp32, Neueinbettung 42 % (12.300 von 29.100)
+> Modell: granite-embedding-311m-multilingual-r2 fp32, Neueinbettung 42 % (12.300 von 29.100)
 
 - Der Modellname kommt aus `model.precisionActive` der Statusantwort, einem von
   zwei Wörtern (`int8`, `fp32`). Andere Werte verwirft die PHP-Seite.

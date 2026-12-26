@@ -325,7 +325,7 @@ final class AdminViewService {
 	 * a test. The help line of the fp32 checkbox names this size, and it is
 	 * known before the container downloaded anything (D-27-01).
 	 */
-	public const FP32_DOWNLOAD_BYTES = 470268510;
+	public const FP32_DOWNLOAD_BYTES = 1247170481;
 
 	/**
 	 * What a reason code may look like before it is passed on. The taxonomy of
