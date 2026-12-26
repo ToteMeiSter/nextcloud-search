@@ -51,7 +51,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/ToteMeiSter/findling_backend
+  IMAGE: ghcr.io/totemeister/findling_backend
 
 jobs:
   build:
