@@ -107,19 +107,19 @@ listed here separately because the table above states what was measured on
 
 | Item | Value |
 |---|---|
-| Debian packages | `tesseract-ocr-fra` (added 2026-09-06), `tesseract-ocr-spa`, `tesseract-ocr-ita`, `tesseract-ocr-nld`, `tesseract-ocr-por`, `tesseract-ocr-dan`, `tesseract-ocr-est` (the six added 2026-09-21), `tesseract-ocr-ces` (added 2026-10, plan 30-02, issue #26), all version `1:4.1.0-2`, all `Architecture: all`, all component `main` |
+| Debian packages | `tesseract-ocr-fra` (added 2026-09-06), `tesseract-ocr-spa`, `tesseract-ocr-ita`, `tesseract-ocr-nld`, `tesseract-ocr-por`, `tesseract-ocr-dan`, `tesseract-ocr-est` (the six added 2026-09-21), `tesseract-ocr-ces` (added 2026-10, plan 30-02, issue #26), `tesseract-ocr-rus` (added 2026-12, the Russian language request), all version `1:4.1.0-2`, all `Architecture: all`, all component `main` |
 | Source package | `tesseract-lang`, the same one the three above come from, upstream `github.com/tesseract-ocr/tessdata_fast` |
-| Files in the image | `/usr/share/tesseract-ocr/5/tessdata/` plus `fra`, `spa`, `ita`, `nld`, `por`, `dan`, `est` and `ces` `.traineddata` |
+| Files in the image | `/usr/share/tesseract-ocr/5/tessdata/` plus `fra`, `spa`, `ita`, `nld`, `por`, `dan`, `est`, `ces` and `rus` `.traineddata` |
 | Licence | **Apache-2.0**, the same `debian/copyright` of the same source package (`Upstream-Name: tessdata_fast`) |
 | Licence text in the image | `/usr/local/share/findling/COPYING.tesseract-langdata`, the file already copied for `tesseract-ocr-deu` |
 | Version pin | `1:4.1.0-2`, hard, like the three above |
-| Installed size | `fra` 1119.0 kB, `spa` 2256.0 kB, `ita` 2654.0 kB, `nld` 5924.0 kB, `por` 1952.0 kB, `dan` 2535.0 kB, `est` 4369.0 kB, together 20.8 MB; `ces` 3722.0 kB (download 1411716 bytes) |
-| Verified | 2026-09-21 against `api.ftp-master.debian.org` (suite `stable`) and `packages.debian.org/trixie`: version, component, architecture, source package and both sizes per package; `ces` verified 2026-10-10 the same way (madison and `packages.debian.org/trixie/tesseract-ocr-ces`) |
+| Installed size | `fra` 1119.0 kB, `spa` 2256.0 kB, `ita` 2654.0 kB, `nld` 5924.0 kB, `por` 1952.0 kB, `dan` 2535.0 kB, `est` 4369.0 kB, together 20.8 MB; `ces` 3722.0 kB (download 1411716 bytes); `rus` 3787.0 kB (download 1243.9 kB) |
+| Verified | 2026-09-21 against `api.ftp-master.debian.org` (suite `stable`) and `packages.debian.org/trixie`: version, component, architecture, source package and both sizes per package; `ces` verified 2026-10-10 the same way (madison and `packages.debian.org/trixie/tesseract-ocr-ces`); `rus` verified 2026-12-26 the same way (`packages.debian.org/trixie/tesseract-ocr-rus`) |
 
-The licence statement of these eight is an argument about the source package and
+The licence statement of these nine is an argument about the source package and
 not a second byte comparison: `tesseract-lang` carries one `debian/copyright`,
 every binary package it builds carries that one, and the copy the image already
-makes for `tesseract-ocr-deu` is therefore the licence text of all eleven language
+makes for `tesseract-ocr-deu` is therefore the licence text of all twelve language
 packs. A byte comparison inside the image would need a build, and the build is
 in CI, not in this repository. `tesseract-ocr-fra` was missing from this file
 between 2026-09-06 and 2026-09-21; the line above closes that gap rather than

@@ -497,6 +497,14 @@ OCR_DEFAULT_LANGUAGES = ("deu", "eng", "fra")
 # does not grow with the offer, for the same per page cost as above. An
 # instance with Czech scans sets FINDLING_OCR_LANGUAGES, for example deu+ces.
 #
+# rus made it eleven in 2026-12 (the Russian language request): same shape as
+# ces, its own apt line and its own build time check in backend/Dockerfile, and
+# only offered, because every additional traineddata costs every OCR page time
+# and memory. An instance with Russian scans sets FINDLING_OCR_LANGUAGES, for
+# example deu+rus. rus is also the tesseract name of the body language ru (see
+# TESSERACT_NAME below); that pairing is held by
+# backend/tests/test_ocr_languages.py in both directions.
+#
 # This set is maintained together with the apt block in backend/Dockerfile, and
 # backend/tests/test_ocr_languages.py compares the two in both directions (as
 # backend/tests/test_ocr_french.py does for the French half), so the pair
@@ -504,7 +512,7 @@ OCR_DEFAULT_LANGUAGES = ("deu", "eng", "fra")
 # Switching on the Fraktur option means uncommenting tesseract-ocr-frk there and
 # adding "frk" here, in the same change. Adding it here alone would produce a
 # call that tesseract rejects on every page.
-OCR_LANGUAGE_ALLOWLIST = frozenset({"deu", "eng", "fra", "spa", "ita", "nld", "por", "dan", "est", "ces"})
+OCR_LANGUAGE_ALLOWLIST = frozenset({"deu", "eng", "fra", "spa", "ita", "nld", "por", "dan", "est", "ces", "rus"})
 
 # The only place where a body language code turns into a tesseract name, built
 # the way SNOWBALL_NAME above is built and for the same reason: a closed mapping

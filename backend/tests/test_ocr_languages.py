@@ -1,8 +1,10 @@
-"""Ten OCR languages on offer, three of them the default, and one image that has to agree.
+"""Eleven OCR languages on offer, three of them the default, and one image that has to agree.
 
 Plan 16-10 put six more language packs into ``backend/Dockerfile`` (spa, ita,
 nld, por, dan, est) and six more entries into ``OCR_LANGUAGE_ALLOWLIST``, and
-plan 30-02 added the tenth, ces (Czech, issue #26), the same way. That
+plan 30-02 added the tenth, ces (Czech, issue #26), the same way. rus joined
+as the eleventh in 2026-12 (the Russian language request), again as a pair of
+an apt line and an allowlist entry. That
 is two lists in two files, and the two ways they can part company are both
 silent:
 
@@ -178,6 +180,28 @@ def test_czech_is_accepted_in_the_admin_order_without_a_warning(
         settings.cache_clear()
 
     assert chosen == ("deu", "ces")
+    assert [record for record in caplog.records if "FINDLING_OCR_LANGUAGES" in record.getMessage()] == []
+
+
+def test_russian_is_accepted_in_the_admin_order_without_a_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """deu+rus, the setting of the Russian language request, passes the allowlist untouched.
+
+    Kept in the admin's order and without a line: a warning here would mean the
+    allowlist still refuses rus and the admin would get the built in default
+    back instead of Russian. rus is the eleventh entry and has to behave like
+    ces before it: offered, accepted in the order the admin wrote, silent.
+    """
+    monkeypatch.setenv("FINDLING_OCR_LANGUAGES", "deu+rus")
+    settings.cache_clear()
+    try:
+        with caplog.at_level(logging.WARNING, logger="findling"):
+            chosen = settings().ocr_languages
+    finally:
+        settings.cache_clear()
+
+    assert chosen == ("deu", "rus")
     assert [record for record in caplog.records if "FINDLING_OCR_LANGUAGES" in record.getMessage()] == []
 
 

@@ -257,7 +257,7 @@ RUN apt-get update \
 # engine is the digest of the base image at the top of this file, which is the
 # same anchor the rest of the runtime stage already relies on.
 #
-# The ten language packages are the opposite case: they are Architecture: all,
+# The eleven language packages are the opposite case: they are Architecture: all,
 # they come from the tesseract-lang source package and they have not moved since
 # bookworm. They are pinned hard, because the traineddata decides what the OCR
 # reads, and a silent change of it is a silent change of the text of every
@@ -291,8 +291,16 @@ RUN apt-get update \
 # installed size 3722.0 kB. Same pattern as the six above: offered, not a
 # default, proven by its own --list-langs check below.
 #
+# rus joined them in 2026-12 (the Russian language request, the fork's first
+# language addition). Verified on 2026-12-26 against packages.debian.org/trixie:
+# version 1:4.1.0-2, component main, Architecture: all, source package
+# tesseract-lang, download 1243.9 kB, installed size 3787.0 kB. Same pattern as
+# the ten above: offered, not a default, proven by its own --list-langs check
+# below. Character accuracy on rendered Russian pages is not measured yet; the
+# build proves that the model arrives and answers, nothing more.
+#
 # What this does NOT do, and the distinction is the whole point: it makes the
-# seven languages available, it does not switch them on. OCR_DEFAULT_LANGUAGES in
+# eight languages available, it does not switch them on. OCR_DEFAULT_LANGUAGES in
 # backend/src/findling/config.py stays at deu, eng and fra, because every extra
 # language loads another traineddata and costs time and memory on every single
 # page of every scan. An instance that wants Spanish says so through
@@ -350,6 +358,7 @@ RUN apt-get update \
         tesseract-ocr-dan=1:4.1.0-2 \
         tesseract-ocr-est=1:4.1.0-2 \
         tesseract-ocr-ces=1:4.1.0-2 \
+        tesseract-ocr-rus=1:4.1.0-2 \
         tesseract-ocr-osd=1:4.1.0-2 \
     && rm -rf /var/lib/apt/lists/* \
     && tesseract --list-langs 2>&1 | grep -qx deu \
@@ -362,6 +371,7 @@ RUN apt-get update \
     && tesseract --list-langs 2>&1 | grep -qx dan \
     && tesseract --list-langs 2>&1 | grep -qx est \
     && tesseract --list-langs 2>&1 | grep -qx ces \
+    && tesseract --list-langs 2>&1 | grep -qx rus \
     && test -s /usr/share/doc/tesseract-ocr/copyright \
     && test -s /usr/share/doc/tesseract-ocr-deu/copyright \
     && install -D -m 0444 /usr/share/doc/tesseract-ocr/copyright \

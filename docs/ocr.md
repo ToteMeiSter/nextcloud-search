@@ -101,6 +101,29 @@ ohne Stammformreduktion); die Kette ist eine eigene Einstellung
 (`FINDLING_LANGUAGES`) und in `docs/language-analyzers.md`, Abschnitt "Czech",
 beschrieben. Die Zahlen dieser Seite bleiben unverändert stehen.
 
+## Nachtrag 26.12.2026: Russisch als elfte Sprache
+
+Seit Dezember 2026 installiert das Abbild ein elftes Sprachpaket: `rus`, als
+`tesseract-ocr-rus` aus derselben Quelle `tesseract-lang` und in derselben
+harten Fassung `1:4.1.0-2` (verifiziert am 26.12.2026 gegen
+`packages.debian.org/trixie/tesseract-ocr-rus`: Version, `Architecture: all`,
+Herunterladegröße 1243.9 kB, installierte Größe 3787.0 kB). Es wird beim Bau
+mit `tesseract --list-langs` geprüft wie die anderen, und
+`OCR_LANGUAGE_ALLOWLIST` in `backend/src/findling/config.py` hat damit elf
+Einträge: `deu`, `eng`, `fra`, `spa`, `ita`, `nld`, `por`, `dan`, `est`, `ces`
+und `rus`.
+
+Der Standard bleibt `deu+eng+fra`, aus demselben Grund wie oben. Eine Instanz
+mit russischen Scans setzt `FINDLING_OCR_LANGUAGES`, zum Beispiel `deu+rus`.
+`rus` ist zugleich der Tesseract-Name des Textsprachcodes `ru` (siehe
+`TESSERACT_NAME`); das Paar hält `backend/tests/test_ocr_languages.py` in
+beide Richtungen.
+
+Anders als bei Tschechisch gibt es hier noch keinen Bild-Beweis im CI-Schritt:
+die Erkennungsgenauigkeit auf gerenderten russischen Seiten ist nicht
+gemessen. Der Bau beweist nur, dass das Modell ankommt und antwortet. Die
+Messung ist der lebenden Probe vorbehalten und gehört nicht in diese Seite.
+
 ## Die Deckel-Kaskade
 
 Vier Zeitdeckel und ein Speicherdeckel greifen ineinander, und die Reihenfolge

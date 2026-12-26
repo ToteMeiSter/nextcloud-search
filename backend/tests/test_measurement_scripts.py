@@ -3212,8 +3212,15 @@ PHP_TREE_HASH_TODAY = "bdef3ea91af541b13625ac97a9150b4f3ed07d8de760d54f6724f829b
 # The recipe over the working tree gave 9af19b73, and the independent pipeline of find, sort,
 # sed (CRLF to LF) and sha256sum over the same tree gave 9af19b73 as well; the recipe over
 # e393e565, the last commit before this change, gave 41604aec with 83 files (positive control).
+#
+# Moved on 2026-12-26 by the Russian OCR language (the fork's first language
+# addition): config.py adds rus to OCR_LANGUAGE_ALLOWLIST and says why beside
+# it. No file came or went, so PACKAGE_FILES_TODAY stays at 83. The recipe over
+# the working tree gave 3660e2af; the recipe over git archive of v1.7.2 gave
+# 9af19b73 with 83 files (positive control). The PHP pair does not move: no
+# *.php file under php/ changed.
 PACKAGE_FILES_TODAY = 83
-PACKAGE_TREE_HASH_TODAY = "9af19b73398c14224c616db324c4f498302b66af44dce7060da6e6d7ab5449df"
+PACKAGE_TREE_HASH_TODAY = "3660e2af08cbadfd3b6ed9ad76f17a389434ac9ca21d96af996fbbeec26d847a"
 
 # The raw reading of the run, so that the constant above cannot drift away from
 # the file it was read out of.
