@@ -630,7 +630,9 @@ def test_a_full_embedding_claim_stays_far_under_its_lock_timeout() -> None:
     # The same invariant as the OCR one below, with the measured rate of the
     # welle 0 report behind it: one document is capped at EMBED_TOKEN_CAP tokens
     # (D-01) and the shipped combination of batch 2 and sequence 512 was measured
-    # at 3581 tokens per second at p95 on aarch64
+    # at 3581 tokens per second at p95 on aarch64, with the stock model; the
+    # Granite graph has not been measured, so this bound is a proxy until that
+    # measurement exists
     # (docs/measurements/2026-09-05-welle0-arm64/README.md, "Messung B auf
     # aarch64", 2026-09-05). The target box is bounded at eight times slower than
     # that runner by the same report, which is the safety factor used here.
@@ -714,14 +716,14 @@ def test_embedding_defaults_are_the_chosen_numbers() -> None:
 
     assert current.embed_enabled is True
     assert current.embed_token_cap == 1024
-    # 510 and not 512: the encoder adds an opening and a closing marker, so a
-    # chunk of a full window would arrive at the session as 514 tokens and lose
-    # its last two without anything failing.
-    assert current.embed_chunk_tokens == 510
+    # 255 and not 256: the encoder adds one leading marker and no closing one,
+    # so a chunk of a full window would arrive at the session as 257 tokens and
+    # lose its last one without anything failing.
+    assert current.embed_chunk_tokens == 255
     assert current.embed_chunk_tokens + EMBED_SPECIAL_TOKENS == EMBED_CONTEXT_TOKENS
     assert current.embed_chunk_overlap == 0
     assert current.embed_batch_size == 2
-    assert current.embed_sequence_len == 512
+    assert current.embed_sequence_len == 256
     assert current.embed_model_dir == Path(EMBED_MODEL_DIR)
 
 
@@ -753,7 +755,7 @@ def test_a_token_cap_outside_the_measured_range_falls_back(monkeypatch: pytest.M
     assert settings().embed_enabled is True
 
 
-@pytest.mark.parametrize("value", ["9999", "513", "512", "511", "0", "acht"])
+@pytest.mark.parametrize("value", ["9999", "257", "256", "0", "acht"])
 def test_a_chunk_size_above_the_context_window_falls_back(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, value: str
 ) -> None:
@@ -763,11 +765,11 @@ def test_a_chunk_size_above_the_context_window_falls_back(
     with caplog.at_level("WARNING", logger="findling.config"):
         current = settings()
 
-    # The model window is 512 tokens and two of them belong to the encoder. A
+    # The model window is 256 tokens and one of them belongs to the encoder. A
     # larger chunk is not refused by anything downstream, it is silently cut at
     # the session and the tail of every chunk disappears from the index, so this
     # has to warn and degrade rather than start a container that indexes less
-    # than it says. 512 and 511 are in the list on purpose: they look like the
+    # than it says. 256 and 257 are in the list on purpose: they look like the
     # window and are already one and two tokens too many.
     assert current.embed_chunk_tokens == EMBED_CHUNK_TOKENS
     assert current.embed_chunk_tokens + EMBED_SPECIAL_TOKENS <= EMBED_CONTEXT_TOKENS
@@ -779,10 +781,10 @@ def test_a_chunk_size_above_the_context_window_falls_back(
 
 
 def test_a_smaller_chunk_size_is_taken(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FINDLING_EMBED_CHUNK_TOKENS", "256")
+    monkeypatch.setenv("FINDLING_EMBED_CHUNK_TOKENS", "128")
     settings.cache_clear()
 
-    assert settings().embed_chunk_tokens == 256
+    assert settings().embed_chunk_tokens == 128
 
 
 def test_a_zero_overlap_is_a_legitimate_answer(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -835,14 +837,14 @@ def test_a_sequence_length_above_the_context_window_falls_back(monkeypatch: pyte
     monkeypatch.setenv("FINDLING_EMBED_SEQUENCE_LEN", value)
     settings.cache_clear()
 
-    assert settings().embed_sequence_len == 512
+    assert settings().embed_sequence_len == 256
     assert settings().embed_sequence_len <= EMBED_CONTEXT_TOKENS
 
 
 def test_a_chunk_never_outgrows_the_sequence_the_session_sees(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setenv("FINDLING_EMBED_SEQUENCE_LEN", "256")
+    monkeypatch.setenv("FINDLING_EMBED_SEQUENCE_LEN", "128")
     settings.cache_clear()
 
     with caplog.at_level("WARNING", logger="findling.config"):
@@ -850,10 +852,13 @@ def test_a_chunk_never_outgrows_the_sequence_the_session_sees(
 
     # The two values are read independently and are not independent. An admin
     # who lowers the sequence to save memory and leaves the chunk size alone
-    # would otherwise feed 510 token chunks into a 256 token session, and half of
-    # every chunk would leave the index without a single error line.
-    assert current.embed_sequence_len == 256
-    assert current.embed_chunk_tokens == 256 - EMBED_SPECIAL_TOKENS
+    # would otherwise feed 255 token chunks into a 128 token session, and half of
+    # every chunk would leave the index without a single error line. 128 is
+    # chosen so that the default chunk of the shipped model (255) really is the
+    # value that has to fall; at the old 512 token default this case set the
+    # sequence to 256 to get the same effect.
+    assert current.embed_sequence_len == 128
+    assert current.embed_chunk_tokens == 128 - EMBED_SPECIAL_TOKENS
     assert "FINDLING_EMBED_CHUNK_TOKENS" in caplog.text
 
 

@@ -313,7 +313,7 @@ async def test_a_tick_that_warms_does_not_release_in_the_same_tick(monkeypatch: 
     """Warming and unloading never share a tick.
 
     The price of the other order is exact: the tick has just paid for the load
-    pair, 118 MB of weights and the run that binds them, and the very next two
+    pair, 312 MB of weights and the run that binds them, and the very next two
     lines of the same pass would throw it away again. The ``continue`` is the
     whole guard, so it gets a case of its own.
     """
@@ -362,7 +362,7 @@ async def test_a_tick_with_a_silenced_poller_releases_anyway(monkeypatch: pytest
     is never entered again (``poller.py:543-545``). That is why the idle branch
     of the poller was ruled out as the place for this tick: the container that
     does not index and is searched now and then would never reach it, and it is
-    exactly the container holding 118 MB it has no use for.
+    exactly the container holding 312 MB it has no use for.
     """
     spy = _EngineSpy(releases=True).install(monkeypatch)
     poller = _FakePoller(busy=False, armed=False, journal=spy.order)

@@ -542,7 +542,7 @@
    * written in the same shape as its figure.
    */
   function modelLine (coverage, hasDenominator, backend) {
-    const names = { int8: 'e5-small int8', fp32: 'e5-small fp32' }
+    const names = { int8: 'granite-embedding-311m-multilingual-r2 int8', fp32: 'granite-embedding-311m-multilingual-r2 fp32' }
     const precision = backend.precisionActive
     const name = (precision === 'int8' || precision === 'fp32') ? names[precision] : ''
     const percent = Number.isInteger(coverage.embeddedPercent) ? coverage.embeddedPercent : null
@@ -2096,7 +2096,7 @@
 
   const PROFILES = ['economy', 'standard', 'performance']
   const VERDICT_ICONS = ['fits', 'narrow', 'nofit']
-  const MODEL_NAMES = { int8: 'e5-small int8', fp32: 'e5-small fp32' }
+  const MODEL_NAMES = { int8: 'granite-embedding-311m-multilingual-r2 int8', fp32: 'granite-embedding-311m-multilingual-r2 fp32' }
 
   /** The three profile names, the catalogue words the template uses. */
   function profileNames () {

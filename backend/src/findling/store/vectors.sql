@@ -18,31 +18,36 @@
 -- to repo.py: they are per connection settings, and query_only differs between
 -- the writer and the reader.
 
--- The vectors themselves. int8 with 384 dimensions is D-07, and the size of
--- that decision is measured against this very schema rather than estimated:
+-- The vectors themselves. int8 with 768 dimensions is D-07, the width of the
+-- Granite Embedding R2 311M model this build ships. Every size figure below is
+-- the measurement of the stock model, multilingual-e5-small at 384 dimensions
+-- and a 512 token window; the width has doubled since, so the payload figures
+-- of this schema are the measured ones times two, and no number of the Granite
+-- build has been measured yet. The scaled expectations, clearly labelled:
 --
---   384 byte of vector payload per chunk (384 dimensions, one byte each)
---   2 chunks per document at the 1024 token cap of D-01. Measured against
---   the shipped tokenizer on 2026-09-05 (plan 06-05) it is 2 to 3, because
---   the splitter cuts on sentence boundaries and the remainder becomes a
---   chunk of its own. The figures below are therefore a floor; the upper
---   end and the scan latency that goes with it stand in docs/embeddings.md
+--   768 byte of vector payload per chunk (768 dimensions, one byte each)
+--   2 chunks per document at the 1024 token cap of D-01, measured 2 to 3 with
+--   the stock tokenizer on 2026-09-05 (plan 06-05) because the splitter cuts
+--   on sentence boundaries and the remainder becomes a chunk of its own. With
+--   the 256 token window of Granite the same cap yields up to twice as many
+--   chunks, so the count below is a floor in two directions now
 --   100136 chunks over the 50068 documents of the measured corpus
---   43859968 byte on disk, so 438.0 byte per chunk, 876.0 byte per document
---   and 54.0 byte of overhead per chunk (measured 2026-09-05; the phase
---   research had estimated 432, 864 and 48)
---   5.8 percent of the 761374910 byte tantivy index of the same corpus
+--   87719936 byte payload on those two counts, from the measured 43859968 at
+--   384 dimensions; overhead per chunk unchanged
+--   the same 5.8 percent figure against the tantivy index roughly doubles
 --
 -- The full calculation, the command line of that measurement and the two
 -- fallback paths that are deliberately not built stand in docs/embeddings.md.
--- What a full brute force scan reads is the payload alone: 38.4 MB, measured at
--- 37.8 ms p95 warm and 153.5 ms p95 cold on native aarch64
--- (docs/measurements/2026-09-05-welle0-arm64/).
+-- What a full brute force scan read at 384 dimensions was the payload alone:
+-- 38.4 MB, measured at 37.8 ms p95 warm and 153.5 ms p95 cold on native
+-- aarch64 (docs/measurements/2026-09-05-welle0-arm64/). Twice the payload per
+-- vector and more vectors per document push both numbers up; nothing of the
+-- Granite build has been measured against the 300 ms abort criterion yet.
 --
 -- No index and no ORDER BY on this table. vec0 answers a KNN query itself, and
 -- the k of that query is a constraint in the WHERE clause rather than a LIMIT;
 -- the module is the only place that knows this, which is the point of D-08.
-CREATE VIRTUAL TABLE IF NOT EXISTS chunk_vectors USING vec0(embedding int8[384]);
+CREATE VIRTUAL TABLE IF NOT EXISTS chunk_vectors USING vec0(embedding int8[768]);
 
 -- The bridge from a vector back to a document and to a place in its text.
 -- chunk_id is the rowid of the row above, which is what makes the two tables one

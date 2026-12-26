@@ -235,7 +235,7 @@ def test_the_expected_marks_carry_the_embedding_version(volume: Path) -> None:
     marks = resources.expected_marks()
 
     assert marks is not None
-    assert marks[EMBEDDING_MARK] == "multilingual-e5-small/int8/384/1024"
+    assert marks[EMBEDDING_MARK] == "granite-embedding-311m-multilingual-r2/int8/768/1024"
 
 
 def test_an_embedding_drift_is_reported_but_forces_no_reindex(volume: Path) -> None:
@@ -370,7 +370,7 @@ def test_the_embedding_mark_follows_the_token_cap(volume: Path, monkeypatch: pyt
     marks = resources.expected_marks()
 
     assert marks is not None
-    assert marks[EMBEDDING_MARK] == "multilingual-e5-small/int8/384/2048"
+    assert marks[EMBEDDING_MARK] == "granite-embedding-311m-multilingual-r2/int8/768/2048"
 
 
 # -- the explicit reset, which is what the directory swap of plan 18-07 needs ---

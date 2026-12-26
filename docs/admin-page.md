@@ -327,7 +327,7 @@ Nichts, was ein Admin bezahlen müsste. Die Frage nach dem Zustand baut keine
 Engine und lädt kein Modell: sie liest den Halter des Prozesses und, wenn dort
 nichts steht, zweimal das Dateisystem. Das ist Absicht und mit einem Testfall
 festgehalten. Die Seite fragt im Sekundentakt, solange sie offen ist, und eine
-Statusantwort, die dabei das Modell lädt, würde die 118 MB melden, die sie
+Statusantwort, die dabei das Modell lädt, würde die 312 MB melden, die sie
 gerade selbst verursacht hat.
 
 Die sechs Wörter sind eine geschlossene Menge und nennen nie einen Pfad und nie
@@ -340,7 +340,7 @@ Seite zeigt dann die siebte Zeile.
 Im Block "auffindbar nach Bedeutung" steht seit 1.4 eine weitere Zeile
 (D-25-08, D-25-13), zum Beispiel:
 
-> Modell: e5-small fp32, Neueinbettung 42 % (12.300 von 29.100)
+> Modell: granite-embedding-311m-multilingual-r2 fp32, Neueinbettung 42 % (12.300 von 29.100)
 
 - Der Modellname kommt aus `model.precisionActive` der Statusantwort, einem von
   zwei Wörtern (`int8`, `fp32`). Andere Werte verwirft die PHP-Seite.

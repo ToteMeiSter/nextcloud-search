@@ -26,7 +26,7 @@ The four operations, plus the two the delete path of plan 06-07 needs:
 question about vectors and it is answered with a distance, so a module outside
 this one could only answer it by knowing how a vector is stored and which metric
 this stock ranks under. That is exactly the knowledge D-08 keeps in one place:
-the day the column becomes ``bit[384]`` or the day usearch replaces sqlite-vec,
+the day the column becomes ``bit[768]`` or the day usearch replaces sqlite-vec,
 this method changes here, beside :meth:`VectorStore.nearest`, and no caller
 learns about it. It is also the same question as ``nearest`` asked from the
 other end, which is the second reason the two live side by side.
@@ -66,7 +66,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Any, Final, Protocol
 
 from findling.store.repo import enable_wal
 
@@ -75,12 +75,12 @@ _LOG = logging.getLogger(__name__)
 _SCHEMA_FILE: Final = Path(__file__).with_name("vectors.sql")
 
 # The width of one vector, and it is the width of the column in vectors.sql.
-# intfloat/multilingual-e5-small produces 384 dimensions; a model with another
-# width needs a new column, which is why a mismatch below is an error and never
-# a silently empty answer.
-EMBEDDING_DIMENSIONS: Final = 384
+# granite-embedding-311m-multilingual-r2 produces 768 dimensions; a model with
+# another width needs a new column, which is why a mismatch below is an error
+# and never a silently empty answer.
+EMBEDDING_DIMENSIONS: Final = 768
 
-# One byte per component, which is what makes a vector 384 bytes. The name is
+# One byte per component, which is what makes a vector 768 bytes. The name is
 # spelled out because it is half of what the embedding mark says: a stock of
 # int8 vectors and a stock of bit vectors are not comparable, and a container
 # that read one as the other would answer nonsense rather than nothing.
@@ -257,7 +257,7 @@ ORDER BY c.ordinal
 """
 
 # The metric of this stock, spelled out because best_chunk_for cannot let vec0
-# choose it. An ``int8[384]`` column ranks under the default metric of vec0,
+# choose it. An ``int8[768]`` column ranks under the default metric of vec0,
 # which is L2, and the two ways of asking have to agree: a document that leads
 # the KNN of one query must not get the excerpt of a chunk that a second metric
 # would have preferred. Verified on 05.09.2026 against this schema, the
@@ -276,7 +276,7 @@ _DISTANCE_EXPRESSION: Final = "vec_distance_l2(v.embedding, vec_int8(?))"
 # the fourth in the read side would mean the write side had to import from
 # ``findling.api`` to learn the name of its own model. It stood in
 # ``api/resources.py`` until then and moved without changing.
-EMBEDDING_MODEL: Final = "multilingual-e5-small"
+EMBEDDING_MODEL: Final = "granite-embedding-311m-multilingual-r2"
 
 
 def embedding_mark(model: str, *, tokens: int, weights: str) -> str:
@@ -703,6 +703,49 @@ def _check_width(vector: bytes, what: str) -> None:
         raise DimensionMismatch(f"the {what} is {len(vector)} bytes wide, expected {EMBEDDING_DIMENSIONS}")
 
 
+_DECLARED_WIDTH_SQL = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'chunk_vectors'"
+
+
+def _drop_foreign_width_stock(connection: Any) -> None:
+    """Reset a vector stock whose declared column width is not this build's.
+
+    The vec0 virtual table fixes its column width at creation, and every
+    statement of vectors.sql is IF NOT EXISTS - so on a database built by a
+    384 dimension model, the ``int8[768]`` DDL above would apply silently as
+    nothing, the old table would stay, and the first write would die on
+    :class:`DimensionMismatch` while every read answered nonsense distances
+    between a 768 byte query and 384 byte rows. A model with another width
+    needs a new column, and the column is fixed by the table.
+
+    So the whole stock is dropped: ``chunk_vectors`` and the ``chunks`` rows
+    that bridge into it. Every vector in there is derived data computed by a
+    model this build no longer runs, and the ``embedding_version`` mark still
+    names the old model, so the worker answers that drift with a full
+    re-embed anyway (D-21) - the drop only clears the way for it. Nothing is
+    lost that a rebuild does not bring back, which is the same trade the file
+    header states for throwing vectors.db away.
+
+    Called on the write path only, before the schema is applied. The read side
+    never creates anything and never migrates; a container opens its writer
+    before anything reads.
+    """
+    row = connection.execute(_DECLARED_WIDTH_SQL).fetchone()
+    if row is None or row[0] is None:
+        return
+    declared = str(row[0])
+    if f"int8[{EMBEDDING_DIMENSIONS}]" in declared:
+        return
+    _LOG.warning(
+        "the vector stock declares %s, this build embeds at int8[%d]; the stock is reset and re-embedded",
+        declared.strip(),
+        EMBEDDING_DIMENSIONS,
+    )
+    connection.execute("DROP TABLE chunk_vectors")
+    has_chunks = connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chunks'").fetchone()
+    if has_chunks is not None:
+        connection.execute("DELETE FROM chunks")
+
+
 def open_vectors(
     path: Path | str,
     *,
@@ -741,5 +784,6 @@ def open_vectors(
 
     connection = _connect(database, read_only=False, extension=extension_path or default_extension_path())
     journal_mode = enable_wal(connection)
+    _drop_foreign_width_stock(connection)
     connection.executescript(_SCHEMA_FILE.read_text(encoding="utf-8"))
     return VectorStore(connection, journal_mode=journal_mode)

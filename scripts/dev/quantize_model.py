@@ -1,32 +1,34 @@
 #!/usr/bin/env python3
 """Quantise the fp32 ONNX model to int8 and refuse to hand over a file of the wrong size.
 
-This is one build step of backend/Dockerfile and it exists twice over: once to
-make the model small enough for a 4 GB ARM box, and once to make the failure of
-that first job loud instead of silent.
-
-**Why the image quantises at all.** intfloat/multilingual-e5-small ships an int8
-file of its own, `onnx/model_qint8_avx512_vnni.onnx`. It carries AVX512-VNNI in
-its name and it means it: on the ARM board this app targets that file is either
-unusable or pathologically slow. So the build starts from the fp32 original and
-does the work itself.
+This is the tool for the fp32 to int8 path of the shipped embedding model,
+granite-embedding-311m-multilingual-r2. The image build does not run it: the
+model repository ships a platform neutral int8 file of its own
+(`onnx/model_int8.onnx`), the build fetches that file byte for byte and pins
+its sha256, which is a tighter gate than any size window. This script stays
+for two reasons. It is the fallback for a model revision that ships no int8
+file of its own, and it is how the shipped int8 can be re-derived from the
+fp32 original and compared - the derived file and the shipped file are
+expected to differ in bytes, because a quantisation run is not reproducible
+across onnxruntime versions, but not to differ by more than the window below.
 
 **Why the size is checked, and checked on both sides.** The arithmetic is
 simple and it is the whole argument:
 
-    fp32 model.onnx          470_268_510 bytes   (HuggingFace API, 2026-09-04)
-    a complete int8 pass     470_268_510 / 4  =  117_567_128 bytes expected
-    what intfloat's own int8 file weighs        118_346_824 bytes
+    fp32 model.onnx         1_247_170_481 bytes   (HuggingFace API, 2026-12-26)
+    a complete int8 pass    1_247_170_481 / 4  =  311_792_620 bytes expected
+    the shipped int8 file weighs              312_556_945 bytes
 
-The factor is exactly four, which is the evidence that a complete pass also
-quantises the embedding table. That table is 250_002 x 384 = 96_000_768
-parameters, which is **81.7 percent of every parameter in this model**. The
-transformer arithmetic runs on the remaining 21.6 million.
+The factor is almost exactly four, which is the evidence that a complete pass
+quantises the embedding table too. That table is 262_145 x 768 = 201_327_360
+parameters, which is **64.7 percent of every parameter in this model** (the
+vocabulary size read out of the shipped tokenizer.json). The transformer
+arithmetic runs on the rest.
 
 And that is the trap. `quantize_dynamic` rewrites `MatMul`; whether it also
-rewrites the `Gather` of the embedding table is not visible at the call site. If
-it does not, the table stays fp32, the result weighs about 384 MB instead of
-about 118 MB, **nothing fails**, and 266 MB sit in the image and then
+rewrites the `Gather` of the embedding table is not visible at the call site.
+If it does not, the table stays fp32, the result weighs about 630 MB instead of
+about 312 MB, **nothing fails**, and roughly 320 MB sit in the image and then
 permanently in the resident memory of a box that has four gigabytes in total.
 There is no exception, no warning and no log line that says so. The only thing
 that says so is the size of the file, which is why it is measured here and why
@@ -64,19 +66,19 @@ from pathlib import Path
 
 from onnxruntime.quantization import QuantType, quantize_dynamic
 
-# 470_268_510 / 4. Not a target the script enforces, a number it reports next to
-# what actually came out, so that a run that drifts is readable before it is
+# 1_247_170_481 / 4. Not a target the script enforces, a number it reports next
+# to what actually came out, so that a run that drifts is readable before it is
 # outside the bounds.
-EXPECTED_BYTES = 117_567_128
+EXPECTED_BYTES = 311_792_620
 
-# The window, and where its edges come from. The ceiling is 130 MiB: about 11
-# percent of headroom over the expected value, and far below the roughly 384 MB
-# an unquantised embedding table would produce, so the gate separates the two
-# cases it exists to separate. The floor is a round 100 MB, comfortably under
+# The window, and where its edges come from. The ceiling is about 11 percent of
+# headroom over the expected value, and far below the roughly 630 MB an
+# unquantised embedding table would produce, so the gate separates the two
+# cases it exists to separate. The floor is a round 270 MB, comfortably under
 # the expected value and comfortably over anything that could be called a
 # complete model of this architecture.
-DEFAULT_MIN_BYTES = 100_000_000
-DEFAULT_MAX_BYTES = 136_314_880
+DEFAULT_MIN_BYTES = 270_000_000
+DEFAULT_MAX_BYTES = 346_000_000
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -105,8 +107,8 @@ def check_size(size: int, minimum: int, maximum: int) -> str | None:
     if size > maximum:
         return (
             f"the quantised model weighs {size} bytes, more than the ceiling of {maximum}. "
-            "The usual cause is an embedding table that stayed fp32, which is 81.7 percent of "
-            "this model and about 266 MB of image and of permanent resident memory."
+            "The usual cause is an embedding table that stayed fp32, which is 64.7 percent of "
+            "this model and about 320 MB of image and of permanent resident memory."
         )
     if size < minimum:
         return (

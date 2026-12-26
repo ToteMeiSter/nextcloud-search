@@ -2485,8 +2485,8 @@ def test_both_halves_of_the_page_carry_the_model_line() -> None:
     for source in (template, script):
         assert "'Model: %1$s'" in source
         assert "'Model: %1$s, re-embedding %2$s (%3$s of %4$s)'" in source
-        assert "'e5-small int8'" in source
-        assert "'e5-small fp32'" in source
+        assert "'granite-embedding-311m-multilingual-r2 int8'" in source
+        assert "'granite-embedding-311m-multilingual-r2 fp32'" in source
     # The fingerprint of the poll carries both fields, or a run that starts
     # while nothing else moves would never reach the page.
     assert "(view.backend || {}).precisionActive, (view.backend || {}).reembedRunning," in script

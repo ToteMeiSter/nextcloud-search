@@ -58,7 +58,7 @@ BOB_FILE = 2
 
 
 class _Model:
-    """A stand-in that answers one vector, so no 118 MB artifact has to exist.
+    """A stand-in that answers one vector, so no 312 MB artifact has to exist.
 
     The read side builds its model through ``resources.query_model``, and that
     is the seam these cases replace: constructing the real wrapper loads

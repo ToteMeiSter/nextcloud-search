@@ -285,12 +285,12 @@ def _place(models_dir: Path, body: bytes = WEIGHTS) -> Path:
     return target
 
 
-def test_the_recorded_asset_is_the_release_of_plan_25_01() -> None:
-    assert weights.FP32_SHA256 == "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665"
-    assert weights.FP32_BYTES == 470_268_510
+def test_the_recorded_asset_is_the_fp32_original_of_the_pinned_revision() -> None:
+    assert weights.FP32_SHA256 == "75f9f258bf5013f5fe8a4dad61dd0fd16ac0cbaa7a106e3d3f41c2d04a42d541"
+    assert weights.FP32_BYTES == 1_247_170_481
     assert weights.FP32_ASSET_URL == (
         "https://github.com/street1983nk/nextcloud-search/releases/download/"
-        "model-e5-small-fp32-614241f/multilingual-e5-small-fp32-614241f.onnx"
+        "model-granite-311m-fp32-8f039f2/granite-embedding-311m-multilingual-r2-fp32-8f039f2.onnx"
     )
     assert httpx.URL(weights.FP32_ASSET_URL).host in ASSET_HOSTS
     assert frozenset({weights.PROCURED, weights.UNAVAILABLE, weights.WRONG_DIGEST, weights.NO_ROOM}) == (
@@ -303,7 +303,7 @@ async def test_procure_installs_a_matching_download_and_leaves_no_part(tmp_path:
     outcome = await weights.procure_fp32(tmp_path, _Fetch(), min_free_bytes=0)
 
     assert outcome == weights.PROCURED
-    target = tmp_path / "multilingual-e5-small-fp32" / "model.onnx"
+    target = tmp_path / "granite-embedding-311m-multilingual-r2-fp32" / "model.onnx"
     assert target.read_bytes() == WEIGHTS
     assert _leftovers(tmp_path) == ["model.onnx"]
     assert weights.fp32_verified(tmp_path) is True

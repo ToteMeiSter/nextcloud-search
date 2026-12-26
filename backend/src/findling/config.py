@@ -79,13 +79,20 @@ INDEX_VERSION = 1
 # 300 dpi A4 page, and the embedding side adds two costs on top of it that are
 # worth naming apart, because only one of them is measured today:
 #
-#   the model weights, 118101091 byte of int8 ONNX, measured in the shipping
-#   image on 2026-09-05 (plan 06-01, quantisation 470268510 to 118101091 byte).
+#   the model weights, 312556945 byte of int8 ONNX (the shipped
+#   onnx/model_int8.onnx of granite-embedding-311m-multilingual-r2). The
+#   118101091 byte figure beside it in older comments was the stock e5-small
+#   int8 file, measured in the shipping image on 2026-09-05; nothing of the
+#   Granite resident load has been measured yet, and at 2.6 times the bytes
+#   the MemoryError margin under a 2 GB limit deserves its load test before
+#   this number is trusted.
 #   They are a resident load from the first embedding call on, not a peak.
 #
 #   the activations on top of them, which are a peak and are NOT measured. The
 #   250 to 400 MB this comment used to name came from research/STACK.md and
-#   describe batch 8 at sequence 512. Wave 0 measured time and not memory and
+#   describe batch 8 at sequence 512, the stock model's window; the shipped
+#   model's window is 256, so the same research figure overstates the peak
+#   here, but no Granite activation has been measured. Wave 0 measured time and not memory and
 #   says so (docs/measurements/2026-09-05-welle0-arm64/README.md, 2026-09-05,
 #   "Die RAM-Spitze beim Einbetten": A5 stays an estimate). What is decided by
 #   measurement is the shape the peak is produced under, EMBED_BATCH_SIZE below,
@@ -713,30 +720,37 @@ RECONCILE_SLICE_RANGE = (1, 2000)
 # will find it in this file and in docs/embeddings.md.
 EMBED_ENABLED = True
 
-# The context window of intfloat/multilingual-e5-small. A property of the model
-# and not a knob: everything past it is dropped by the session itself, without
+# The context window of granite-embedding-311m-multilingual-r2 as this project
+# uses it: 256 tokens, the input length the model card decision (26.12.2026)
+# fixes, against a graph that would accept more. A property of the model and
+# not a knob: everything past it is dropped by the session itself, without
 # an error, which is why the two settings below are measured against it.
-EMBED_CONTEXT_TOKENS = 512
+EMBED_CONTEXT_TOKENS = 256
 
 # What the encoder puts around every text of its own accord, and therefore what
 # the window has to have room for before a single word of the document fits.
-# Measured in the shipping image on 2026-09-05: the tokenizer of this model adds
-# two ids to an empty string, the opening and the closing marker.
+# Measured against the shipped tokenizer on 2026-12-26 (outside the image, the
+# tokenizer.json the build fetches): the Granite tokenizer adds one id to an
+# empty string, the single leading marker it pools on; there is no closing
+# marker. The stock model of every release up to 1.7.x added two.
 #
-# It is two rather than a rounder number and it still matters. A chunk of a full
-# 512 content tokens would arrive at the session as 514 and lose its last two,
+# It is one rather than a rounder number and it still matters. A chunk of a full
+# 256 content tokens would arrive at the session as 257 and lose its last one,
 # silently and only in the documents whose chunks fill the window, which is the
 # exact failure this whole block exists to make impossible.
-EMBED_SPECIAL_TOKENS = 2
+EMBED_SPECIAL_TOKENS = 1
 
 # D-01. The first 1024 tokens of a document, which is roughly one page.
 #
 # Measured, what this cap buys: 51269632 tokens over the 50068 documents of the
 # reference corpus, so 100136 chunks, and an initial embedding run of 2 h 58 min
 # to 4 h 09 min on native aarch64 instead of the 54 to 180 hours a full pass
-# costs (wave 0, derivations 1 and 2, 2026-09-05). Measured, what it costs: a
-# document is findable through its first 12.5 percent semantically, and through
-# all of it lexically, which is the sentence D-17b puts in the store text.
+# costs (wave 0, derivations 1 and 2, 2026-09-05, stock model). Measured, what
+# it costs: a document is findable through its first 12.5 percent semantically,
+# and through all of it lexically, which is the sentence D-17b puts in the
+# store text. The chunk count rises with the narrower 256 token window of the
+# Granite model - the coverage figure is a property of the cap, not of the
+# model, and does not move.
 #
 # Turned too high it is the one setting in this file that can spend days of CPU
 # on a box with two shared cores, so the ceiling of the range is not taste
@@ -750,28 +764,28 @@ EMBED_TOKEN_CAP_RANGE = (1, 8192)
 # Chunk size inside that cap, and the number that decides how many rows every
 # search has to scan for the rest of this product's life.
 #
-# 510 is the window minus what the encoder adds, so a chunk fills the model as
+# 255 is the window minus what the encoder adds, so a chunk fills the model as
 # far as it can be filled and never one token further. A document under the cap
-# becomes two or three chunks, which is the order plan 06-04 measured its disk
-# figure against (100136 chunks, 876.0 byte per document, 5.8 percent of the
-# tantivy index) and the one the scan latency of wave 0 was read at (37.8 ms p95
-# warm, 153.5 ms p95 cold on aarch64, against an abort criterion of 300 ms per
-# round). Measured against the shipped tokenizer on 2026-09-05: a document of
-# 18240 tokens capped at 1024 becomes three chunks of 500, 507 and 17 tokens,
-# because the splitter cuts on sentence boundaries and the remainder is a chunk
-# of its own. Two was the calculation, two to three is the measurement, and
-# docs/embeddings.md carries the consequence for the disk figure.
+# becomes two to three chunks under the stock model and its 510 token chunks
+# (measured against the shipped tokenizer on 2026-09-05: a document of 18240
+# tokens capped at 1024 became three chunks of 500, 507 and 17, because the
+# splitter cuts on sentence boundaries); with the 256 token window of Granite
+# the same cap yields up to twice as many chunks, which doubles the vector
+# file and the scan every user search pays three times per query. That is the
+# price of the model decision, not a choice this file makes: the scan latency
+# figures of wave 0 (37.8 ms p95 warm, 153.5 ms p95 cold on aarch64, against
+# an abort criterion of 300 ms per round) were read at 510 token chunks and
+# have not been re-measured at 255.
 #
-# Halving it to 256 is tempting and is not done, and the trade is worth writing
-# down because measurement B points the other way. At batch 2, sequence 256 is
-# the fastest and leanest combination of the four measured (5700 against 3451
-# tokens per second on x86, 4745 against 3640 on aarch64), so 256 would shorten
-# the initial run by roughly an hour. It would also double the chunk count to
-# 200000, double the vector file, double the scan every user search pays three
-# times per query, and move the 250000 chunk threshold from 125000 documents
-# down to 62500, which is barely above the corpus this project already measured.
-# An hour paid once against a cost paid on every search forever is the wrong way
-# round, so the sequence follows the chunk size here and not the other way.
+# The old trade is kept for the record because it decided the shape of this
+# coupling: halving the stock model's sequence from 512 to 256 was measured
+# faster and leaner (measurement B: 5700 against 3451 tokens per second on
+# x86, 4745 against 3640 on aarch64, batch 2) and was still not done, because
+# the doubled chunk count of a halved chunk size is a cost paid on every
+# search forever. Granite brings exactly that halving with its window, so the
+# price is now carried by the model decision rather than argued away; the
+# coupling stays the other way round: the chunk size follows the sequence,
+# never the sequence the chunk size.
 EMBED_CHUNK_TOKENS = EMBED_CONTEXT_TOKENS - EMBED_SPECIAL_TOKENS
 EMBED_CHUNK_TOKENS_RANGE = (16, EMBED_CONTEXT_TOKENS - EMBED_SPECIAL_TOKENS)
 
@@ -791,10 +805,12 @@ EMBED_CHUNK_OVERLAP_RANGE = (0, EMBED_CONTEXT_TOKENS // 2)
 # Lever 4 of 06-RESEARCH.md 3.6, and the one that shapes the activation peak:
 # the research puts batch 2 at 40 to 80 MB of activations against 150 to 300 MB
 # at batch 8, and it expected a small throughput loss for it. Measurement B of
-# wave 0 found no loss at all: on aarch64 batch 2 and batch 8 are within
-# 1.3 percent of each other at sequence 256, and on the x86 laptop batch 2 was a
-# quarter faster. So the sparing choice costs nothing measurable in time, which
-# is a rare shape and the reason this is 2 rather than the 8 STACK.md names.
+# wave 0 found no loss at all, with the stock model: on aarch64 batch 2 and
+# batch 8 are within 1.3 percent of each other at sequence 256, and on the x86
+# laptop batch 2 was a quarter faster. So the sparing choice costs nothing
+# measurable in time, which is a rare shape and the reason this is 2 rather
+# than the 8 STACK.md names. The larger Granite graph shifts the peak per
+# batch; nothing of it is measured, and batch 2 stays the sparing choice.
 EMBED_BATCH_SIZE = 2
 EMBED_BATCH_SIZE_RANGE = (1, 32)
 
@@ -806,7 +822,7 @@ EMBED_BATCH_SIZE_RANGE = (1, 32)
 # in settings() below: a chunk longer than the sequence is cut at the session
 # and the tail leaves the index without an error line. Whoever lowers this to
 # save memory therefore lowers the chunk size with it.
-EMBED_SEQUENCE_LEN = 512
+EMBED_SEQUENCE_LEN = 256
 EMBED_SEQUENCE_LEN_RANGE = (16, EMBED_CONTEXT_TOKENS)
 
 # Where the model is in the shipping image, set by backend/Dockerfile as
@@ -859,8 +875,11 @@ EMBED_IDLE_RELEASE_SECONDS_RANGE = (60, 86400)
 # The claim size follows from the measured rate: one document is capped at
 # EMBED_TOKEN_CAP tokens, batch 2 at sequence 512 was measured at 3581 tokens
 # per second at p95 on aarch64 (docs/measurements/2026-09-05-welle0-arm64,
-# "Messung B auf aarch64", 2026-09-05), and the same report bounds the target
-# box at eight times slower than that runner, so eight rows are roughly 18 s.
+# "Messung B auf aarch64", 2026-09-05, stock model), and the same report bounds
+# the target box at eight times slower than that runner, so eight rows are
+# roughly 18 s. The Granite model runs a 3.4 times larger graph at a narrower
+# sequence, so the rate does not transfer; the timeout below it is sized by the
+# OCR co-claim, not by this rate, and so does not move with the model.
 # The lock timeout does NOT follow from those 18 s: an embed row is claimed in
 # the same pass as a full OCR batch and waits behind it, so it needs the timeout
 # of the longest kind it can share a claim with, which is OCR at 1800 s.
@@ -958,7 +977,14 @@ VECTOR_SCAN_MAX_RANGE = (1, SEARCH_SCAN_MAX)
 # the band around the best one. Both live on the int8 L2 scale of the vector
 # stock and on no other: to_int8 scales a normalised model vector by 127, so the
 # metric runs from 0 for identical over 179.6051 for orthogonal to 254 for
-# opposite, and every number here is a point on that line.
+# opposite, and every number here is a point on that line. The endpoints of the
+# line are properties of the normalisation; where the relevant pairs of a
+# corpus sit on it is a property of the model, and both measurements below were
+# taken against the stock e5-small stock. Nothing of the Granite geometry has
+# been measured; until that re-measurement exists (the scale does not transfer,
+# the model decision names no new numbers), these two screws stand unmeasured
+# rather than wrong - and the trial of the model decision is the measurement
+# that will either keep them or move them.
 #
 # Both are measurements and not preferences. They come out of
 # docs/measurements/2026-09-06-vektordistanzen/README.md, taken on 06.09.2026
@@ -999,8 +1025,11 @@ VECTOR_DISTANCE_BAND_RANGE = (0.0, 254.0)
 # prefilter later drops. The caller adds the chunk count of the source on top,
 # because those chunks sit nearest of all and are removed first.
 #
-# The ceiling is a measurement and holds for multilingual-e5-small on the int8
-# L2 scale and for no other model. It comes out of
+# The ceiling is a measurement, taken on the int8 L2 scale of the stock
+# e5-small vectors and valid for no other model. Nothing of the Granite scale
+# has been measured; the constant stands until that measurement exists, and
+# the similar documents view is as honest or as wrong as any other threshold
+# of this build measured on the old geometry. It comes out of
 # docs/measurements/2026-10-aehnlich-distanzen/README.md, section 10 (re-run with
 # real document pairs, 19.10.2026): the widest base/version pair lies at 45.63,
 # the nearest unrelated pair at 55.41, and the rule fixed before the run puts

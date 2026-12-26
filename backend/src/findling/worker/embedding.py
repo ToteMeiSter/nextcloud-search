@@ -200,7 +200,7 @@ ENGINE_RELEASE_ATTEMPTS: Final = 100
 ENGINE_RELEASE_PAUSE_SECONDS: Final = 0.05
 
 # The two halves of the second track, as types. Both are replaceable for the
-# same reason: the real ones need a 17 MB tokenizer and 118 MB of weights on the
+# same reason: the real ones need a 33 MB tokenizer and 312 MB of weights on the
 # machine, and what this module decides has nothing to do with either of them.
 Chunker = Callable[[str], "list[ChunkSpan]"]
 
@@ -1256,7 +1256,7 @@ class EmbeddingTrack:
 
         Outside the track lock by construction: the task is only created here,
         and it runs on the loop while the rounds go on. The round that started
-        it does not wait for it, so a download of 470 MB never holds up the
+        it does not wait for it, so a download of 1247 MB never holds up the
         indexing or the embedding of int8 vectors in the meantime.
         """
         if self._procurement is not None and not self._procurement.done():
@@ -1320,7 +1320,7 @@ class EmbeddingTrack:
         a download that completed while the effective level was Economy (the
         activation refused, D-25-10), or one that landed after the key already
         went back to int8 (the running fetch is not cancelled and installs the
-        file), stayed on the volume for ever: 470 MB of dead weight on a box
+        file), stayed on the volume for ever: 1247 MB of dead weight on a box
         whose free-space floor is 500 MB. The state machine records the way
         back of the key, and this step acts on it exactly when acting is safe:
         the key stands on int8, the holder runs int8 and no fetch is writing

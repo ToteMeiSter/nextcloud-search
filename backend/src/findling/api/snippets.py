@@ -216,7 +216,7 @@ def excerpts(
         # route the result page calls for every group of hits it shows. The
         # incident of 2026-09-10 was measured on its neighbour, 1838.4 ms
         # against 1500 ms, cURL error 28 and an answer group without the
-        # container half, and a fetch of 118 MB costs exactly the same here.
+        # container half, and a fetch of 312 MB costs exactly the same here.
         # While the engine is cold the cut therefore always takes the first
         # excerpt path, which is what every document took before the second one
         # existed. This route orders no warm run of its own: the /search of the

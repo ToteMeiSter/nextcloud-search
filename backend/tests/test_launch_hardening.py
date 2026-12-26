@@ -450,7 +450,7 @@ async def test_a_second_precision_change_before_the_first_rewrite_ends_leaves_a_
     assert chain[:3] == drift, "the first change"
     assert chain[3:6] == drift, "the second change runs the whole chain again"
     assert set(chain[6:]) <= {f"requeue:{KIND_EMBED}"}, "after it only the sweep, no third emptying"
-    assert store.read_meta()[EMBEDDING_MARK] == MARK_OF_V1_3, "the mark says int8"
+    assert store.read_meta()[EMBEDDING_MARK] == _wanted_mark(), "the mark says the current int8 build"
     assert vectors.chunk_count() == 0, "no fp32 vector survives under the int8 mark"
     after = [file_id for ids, kind in queue.requeues[requeues_before:] if kind == KIND_EMBED for file_id in ids]
     assert after == [4711, 4712], "after the second change every document is asked for once"

@@ -240,26 +240,31 @@ def test_the_tokenizer_is_asked_in_its_own_directory(tmp_path_factory: pytest.Te
 # ---------------------------------------------------------------------------
 
 
-def test_the_two_prefixes_are_the_ones_the_model_was_trained_with() -> None:
-    # Named constants rather than literals at the call site, in the shape of the
-    # OCR language allowlist: two places that spell a prefix are two places that
-    # can disagree, and the disagreement would be invisible.
-    assert QUERY_PREFIX == "query: "
-    assert PASSAGE_PREFIX == "passage: "
+def test_the_model_takes_no_input_prefix() -> None:
+    # Granite Embedding R2 is trained without input prefixes, so both constants
+    # are the empty string and nothing is prepended to any text. Named
+    # constants rather than literals at the call site, in the shape of the
+    # OCR language allowlist: two places that spell a prefix are two places
+    # that can disagree, and the disagreement would be invisible. The stock
+    # model of every release up to 1.7.x trained "query: " and "passage: "
+    # instead, which is what this test asserted until the model decision of
+    # 26.12.2026.
+    assert QUERY_PREFIX == ""
+    assert PASSAGE_PREFIX == ""
 
 
-def test_a_passage_reaches_the_encoder_with_its_prefix(model_dir: Path, stand_in: StandIn) -> None:
+def test_a_passage_reaches_the_encoder_without_a_prefix(model_dir: Path, stand_in: StandIn) -> None:
     outcome = _model(model_dir).embed_passages(["Die Kuendigungsfrist betraegt drei Monate."])
 
     assert outcome.available
-    assert stand_in.tokenizer.seen == ["passage: Die Kuendigungsfrist betraegt drei Monate."]
+    assert stand_in.tokenizer.seen == ["Die Kuendigungsfrist betraegt drei Monate."]
 
 
-def test_a_query_reaches_the_encoder_with_its_prefix(model_dir: Path, stand_in: StandIn) -> None:
+def test_a_query_reaches_the_encoder_without_a_prefix(model_dir: Path, stand_in: StandIn) -> None:
     outcome = _model(model_dir).embed_query("Wie lange dauert die Kuendigung?")
 
     assert outcome.available
-    assert stand_in.tokenizer.seen == ["query: Wie lange dauert die Kuendigung?"]
+    assert stand_in.tokenizer.seen == ["Wie lange dauert die Kuendigung?"]
 
 
 def test_every_vector_has_the_width_of_the_model(model_dir: Path, stand_in: StandIn) -> None:
@@ -267,17 +272,64 @@ def test_every_vector_has_the_width_of_the_model(model_dir: Path, stand_in: Stan
 
     assert len(outcome.vectors) == 3
     assert all(len(vector) == DIMENSIONS for vector in outcome.vectors)
-    assert DIMENSIONS == 384
+    assert DIMENSIONS == 768
 
 
 def test_a_vector_is_normalised(model_dir: Path, stand_in: StandIn) -> None:
     outcome = _model(model_dir).embed_query("eine Anfrage")
 
-    # e5 is trained with cosine similarity, and the vec0 column of plan 06-04
-    # declares L2. On normalised vectors the two produce the same order, and
-    # that equivalence is the reason the column may declare either.
+    # The pool normalises whatever it pooled, and the vec0 column of plan 06-04
+    # declares L2. On normalised vectors cosine and L2 produce the same order,
+    # and that equivalence is the reason the column may declare either.
     length = sum(value * value for value in outcome.vectors[0]) ** 0.5
     assert length == pytest.approx(1.0, abs=1e-5)
+
+
+def test_the_pool_takes_the_first_token_and_not_the_mean(model_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """First token pooling: the vector of position 0, then L2.
+
+    The stand-in session here returns, at position j, the width ramp scaled by
+    (j + 1), so the first token's vector (the ramp itself) and the mean over
+    the sequence (the ramp times the average of 1..n) are different vectors.
+    Mean pooling over the attention mask, which every release up to 1.7.x ran
+    for the e5 family, turns this test red; the Granite recipe passes it.
+    """
+    import numpy
+
+    class PositionScaled(FakeSession):
+        def run(self, _outputs: list[str], feed: dict[str, Any]) -> list[Any]:
+            ids = feed["input_ids"]
+            ramp = numpy.arange(1, DIMENSIONS + 1, dtype=numpy.float32)[None, None, :]
+            # Position 0 carries the ramp, every other position a vector in a
+            # different direction (the ramp rolled by half its width). A
+            # per position scaling would not separate the two recipes: the mean
+            # over parallel vectors is parallel to them again, and after the L2
+            # normalisation both recipes would return the ramp.
+            other = numpy.roll(numpy.arange(1, DIMENSIONS + 1, dtype=numpy.float32), DIMENSIONS // 2)[None, None, :]
+            first = numpy.zeros((1, int(ids.shape[1]), DIMENSIONS), dtype=numpy.float32)
+            first[:, 0, :] = ramp
+            first[:, 1:, :] = other
+            return [first]
+
+    def open_encoder(_directory: Path, *, sequence_len: int) -> FakeTokenizer:
+        tokenizer = FakeTokenizer()
+        tokenizer.truncation = sequence_len
+        return tokenizer
+
+    def open_session(_path: Path, *, threads: int) -> PositionScaled:
+        assert threads >= 1
+        return PositionScaled()
+
+    monkeypatch.setattr(model_module, "_open_encoder", open_encoder)
+    monkeypatch.setattr(model_module, "_open_session", open_session)
+
+    outcome = _model(model_dir).embed_query("eine Anfrage")
+
+    assert outcome.available
+    vector = numpy.asarray(outcome.vectors[0], dtype=numpy.float32)
+    ramp = numpy.arange(1, DIMENSIONS + 1, dtype=numpy.float32)
+    expected = ramp / numpy.linalg.norm(ramp)
+    assert numpy.allclose(vector, expected, atol=1e-5)
 
 
 # ---------------------------------------------------------------------------
@@ -475,9 +527,9 @@ def test_the_int8_form_is_the_width_the_vector_column_declares(model_dir: Path, 
 
     raw = to_int8(outcome.vectors[0])
 
-    # store/vectors.sql declares int8[384], and vectors.py refuses anything of a
+    # store/vectors.sql declares int8[768], and vectors.py refuses anything of a
     # different width. The scale lives here because it is a property of the
-    # model: e5 answers normalised vectors, so the range is fixed.
+    # path: _run_encoded normalises whatever it pools, so the range is fixed.
     assert len(raw) == DIMENSIONS
     assert isinstance(raw, bytes)
 
@@ -1145,12 +1197,12 @@ def _ranking(engine: EmbeddingModel, query: str, passages: list[str], *, prefixe
 
 
 @needs_model
-def test_the_prefixes_change_the_ranking_of_the_real_model() -> None:
+def test_the_prefix_switch_leaves_the_ranking_of_the_real_model_unchanged() -> None:
     directory = _shipped_model()
     assert directory is not None
     cases = _cases(10)
     passages = [case["passage"] for case in cases]
-    engine = EmbeddingModel(directory, batch_size=2, sequence_len=512)
+    engine = EmbeddingModel(directory, batch_size=2, sequence_len=256)
 
     moved = 0
     for case in cases:
@@ -1158,19 +1210,20 @@ def test_the_prefixes_change_the_ranking_of_the_real_model() -> None:
         without = _ranking(engine, case["query"], passages, prefixes=False)
         moved += with_prefix != without
 
-    # D-05, and the number this expects is deliberately the weakest one the
-    # measurement supports: plan 06-03 found a changed rank in half of all
-    # cases, so one in ten is a floor and not a target. What the test rules out
-    # is the alarming case, where the prefixes make no difference at all and
-    # somebody removes them as decoration.
-    assert moved >= 1
+    # The shipped model takes no input prefixes, so both sides of the switch run
+    # the same texts and every ranking has to agree. The stock model of every
+    # release up to 1.7.x trained its two prefixes, and this test asserted the
+    # opposite for them (D-05: the prefixes moved at least one rank in ten).
+    # With empty constants the alarming case is the reverse: a prefix reaching
+    # the texts that the constants claim not to send.
+    assert moved == 0
 
 
 @needs_model
 def test_the_real_model_answers_the_declared_width() -> None:
     directory = _shipped_model()
     assert directory is not None
-    engine = EmbeddingModel(directory, batch_size=2, sequence_len=512)
+    engine = EmbeddingModel(directory, batch_size=2, sequence_len=256)
 
     outcome = engine.embed_passages([case["passage"] for case in _cases(3)])
 

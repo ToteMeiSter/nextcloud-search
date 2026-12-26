@@ -336,7 +336,7 @@ def test_a_k_below_one_is_refused(vectors: VectorStore) -> None:
 
 
 def test_a_query_of_the_wrong_width_is_a_named_error(vectors: VectorStore) -> None:
-    # 383 instead of 384. Silently answering nothing would look exactly like
+    # 767 instead of 768. Silently answering nothing would look exactly like
     # "no similar document exists" until somebody measured recall.
     vectors.replace_chunks(7, [a_chunk(0)])
 
@@ -409,18 +409,20 @@ def test_vectors_of_an_unknown_document_is_an_empty_list(vectors: VectorStore) -
 
 
 def test_the_embedding_mark_carries_model_quantisation_dimensions_and_cap() -> None:
-    mark = embedding_mark("multilingual-e5-small", tokens=1024, weights=WEIGHTS_INT8)
+    mark = embedding_mark("granite-embedding-311m-multilingual-r2", tokens=1024, weights=WEIGHTS_INT8)
 
-    assert mark == "multilingual-e5-small/int8/384/1024"
-    assert embedding_mark("multilingual-e5-small", tokens=512, weights=WEIGHTS_INT8) != mark
+    assert mark == "granite-embedding-311m-multilingual-r2/int8/768/1024"
+    assert embedding_mark("granite-embedding-311m-multilingual-r2", tokens=512, weights=WEIGHTS_INT8) != mark
 
 
 def test_int8_weights_leave_the_mark_as_it_was() -> None:
-    # int8 is spelled by absence, so an installation of 1.3.x reads no drift
-    # after an upgrade (MOD-01).
-    explicit = embedding_mark("multilingual-e5-small", tokens=1024, weights=WEIGHTS_INT8)
+    # int8 is spelled by absence, so a precision-only upgrade reads no drift
+    # (MOD-01). The property holds within one model; the model part of the mark
+    # is what the Granite decision moved, which is the upgrade drift the
+    # embedding track tests pin.
+    explicit = embedding_mark("granite-embedding-311m-multilingual-r2", tokens=1024, weights=WEIGHTS_INT8)
 
-    assert explicit == "multilingual-e5-small/int8/384/1024"
+    assert explicit == "granite-embedding-311m-multilingual-r2/int8/768/1024"
 
 
 def test_the_weights_of_the_mark_have_no_default_and_are_keyword_only() -> None:
@@ -434,10 +436,10 @@ def test_the_weights_of_the_mark_have_no_default_and_are_keyword_only() -> None:
 
 
 def test_fp32_weights_append_a_fifth_part_to_the_mark() -> None:
-    mark = embedding_mark("multilingual-e5-small", tokens=1024, weights=WEIGHTS_FP32)
+    mark = embedding_mark("granite-embedding-311m-multilingual-r2", tokens=1024, weights=WEIGHTS_FP32)
 
-    assert mark == "multilingual-e5-small/int8/384/1024/fp32"
-    assert mark != embedding_mark("multilingual-e5-small", tokens=1024, weights=WEIGHTS_INT8)
+    assert mark == "granite-embedding-311m-multilingual-r2/int8/768/1024/fp32"
+    assert mark != embedding_mark("granite-embedding-311m-multilingual-r2", tokens=1024, weights=WEIGHTS_INT8)
 
 
 def test_an_unknown_weight_precision_is_refused_without_naming_it() -> None:

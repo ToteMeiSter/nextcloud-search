@@ -13,7 +13,7 @@ input is missing, and never prints a word it read. It proves nothing about the
 values: those come from a run on real aarch64 hardware and land in
 ``docs/measurements/2026-09-05-welle0-arm64/README.md``.
 
-The model is not here. It is a constant of the image (118 MB of int8 ONNX at
+The model is not here. It is a constant of the image (312 MB of int8 ONNX at
 ``$FINDLING_EMBED_MODEL_DIR``) and no test in this repository downloads it, so
 the two model bound modes are tested against substitutes that are honest about
 what they replace: a miniature BPE tokenizer trained in three lines for the
@@ -296,8 +296,8 @@ def test_scan_latency_measures_both_storage_types(tmp_path: Path, vector_type: s
 
 
 def test_scan_latency_stores_bit_vectors_eight_times_smaller() -> None:
-    # The whole reason the bit column is measured next to the int8 one: 48 bytes
-    # against 384. If both widths came out the same, the comparison the report
+    # The whole reason the bit column is measured next to the int8 one: 96 bytes
+    # against 768. If both widths came out the same, the comparison the report
     # draws would be between two identical things.
     assert bench.vector_bytes(bench.VECTOR_INT8) == bench.DIMENSIONS
     assert bench.vector_bytes(bench.VECTOR_BIT) == bench.DIMENSIONS // 8
@@ -522,7 +522,7 @@ def test_the_default_size_series_covers_success_criterion_four() -> None:
 
 
 def test_the_dimension_and_the_neighbour_count_are_the_ones_of_the_phase() -> None:
-    assert bench.DIMENSIONS == 384
+    assert bench.DIMENSIONS == 768
     assert bench.NEIGHBOURS == 50
 
 

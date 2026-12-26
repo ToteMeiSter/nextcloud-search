@@ -8,7 +8,7 @@ database and a real vector stock in ``tmp_path``.
 
 The stand-ins are the ones the rest of the suite uses for the same reason: a
 chunker and a passage model that answer arithmetic, and a fetch that hands over
-a few bytes whose digest the case patched in, instead of 470 MB from GitHub.
+a few bytes whose digest the case patched in, instead of 1247 MB from GitHub.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ CONSTITUENTS = (
 
 # The stand-in for the fp32 weights: a few bytes whose digest and length the
 # cases patch into embed/weights.py, so the real verification and the real
-# download path run end to end without 470 MB on the machine.
+# download path run end to end without 1247 MB on the machine.
 PAYLOAD = b"fp32 weights, as far as this suite is concerned" * 64
 PAYLOAD_SHA256 = hashlib.sha256(PAYLOAD).hexdigest()
 
@@ -747,7 +747,7 @@ async def test_a_download_that_was_never_activated_is_removed_on_the_way_back_to
     # completes, but the profile is Economy before the next mark step: the
     # activation is refused (D-25-10) and the verified file sits under models/.
     # Withdrawing the choice with int8 runs no swap, because the holder was
-    # never fp32, so before the fix nothing ever removed the 470 MB from a
+    # never fp32, so before the fix nothing ever removed the 1247 MB from a
     # volume whose free-space floor is 500 MB.
     del home
     track = await _running_on_int8(store, vectors)

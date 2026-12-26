@@ -353,10 +353,18 @@ def test_the_generator_lies_outside_the_package_and_nothing_in_it_imports_it() -
     assert "czech_stopwords" in _imported_modules(ast.parse("import czech_stopwords\n"))
 
 
-def test_the_image_build_copies_no_scripts_tree_beyond_the_model_tool() -> None:
+def test_the_image_build_copies_nothing_out_of_the_scripts_tree() -> None:
+    """The model stage fetches the shipped int8 file directly (26.12.2026).
+
+    Until then the build copied scripts/dev/quantize_model.py through a named
+    context and ran it against the fp32 original; the Granite model ships a
+    platform neutral int8 file that the build pins by sha256, so the copy and
+    the quantise step are gone. The test keeps guarding the boundary it was
+    written for: nothing out of the scripts tree reaches the image.
+    """
     copies = [line for line in DOCKERFILE.read_text(encoding="utf-8").splitlines() if line.startswith("COPY")]
     from_scripts = [line for line in copies if "scripts" in line]
-    assert from_scripts == ["COPY --from=scripts dev/quantize_model.py /tmp/quantize_model.py"]
+    assert from_scripts == []
 
 
 # The attribution lines of the NOTICE file of Apache Lucene at releases/lucene/10.5.2,

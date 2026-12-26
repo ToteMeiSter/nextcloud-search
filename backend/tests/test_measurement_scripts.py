@@ -1634,8 +1634,14 @@ PHP_TREE_HASH = "4a4c6f62598e2db036c0f75bf4dc6c7040c9fdafe4fb36798a8f09bb7509d9e
 # that sends an empty text. No file came or went. The recipe gave bdef3ea9; the recipe over git
 # archive of d8f57d41, the last commit before this change, gave 623f4735 with 148 files
 # (positive control).
+# Moved on 2026-12-26 by the model decision of 2026-12-26: the companion names the shipped
+# model - js/admin.js and templates/admin.php carry the Granite labels,
+# Service/AdminViewService.php the fp32 size of the pinned revision, and their two unit
+# assertions follow. No file came or went. The recipe gave 399071a2; the recipe over git
+# archive of 3fd6a460, the last commit before this change, gave bdef3ea9 with 148 files
+# (positive control).
 PHP_FILES_TODAY = 148
-PHP_TREE_HASH_TODAY = "bdef3ea91af541b13625ac97a9150b4f3ed07d8de760d54f6724f829b22f7083"
+PHP_TREE_HASH_TODAY = "399071a2597cdfbf81adb1deda7b4675621b7d204d1349816af224154c70d149"
 
 # The python package needed no such split until 2026-09-11: nothing under
 # backend/src/findling had changed since the run, so the figure of the run WAS
@@ -3239,8 +3245,23 @@ PHP_TREE_HASH_TODAY = "bdef3ea91af541b13625ac97a9150b4f3ed07d8de760d54f6724f829b
 # tree gave 7e3e5661; the recipe over git archive of 44a2cb65, the commit of
 # the OCR half after its review, gave 52ec65a8 with 83 files (positive
 # control). The PHP pair does not move: no *.php file under php/ changed.
+#
+# Moved on 2026-12-26 by the model decision of 2026-12-26: the embedding model moves from
+# intfloat/multilingual-e5-small to granite-embedding-311m-multilingual-r2 - embed/model.py
+# (prefix constants, DIMENSIONS, first token pooling), store/vectors.py (EMBEDDING_DIMENSIONS,
+# EMBEDDING_MODEL, the width migration), store/vectors.sql, config.py (256 token window),
+# embed/weights.py, embed/bench.py, embed/model_probe.py and the comment numbers of the memory
+# figures across embed/, index/, api/ and worker/. No file came or went, so PACKAGE_FILES_TODAY
+# stays at 83. The recipe over the working tree gave a5da523c; the recipe over git archive of
+# 4010cbe0 (v1.7.2), the last commit before this change, gave 9af19b73 with 83 files (positive
+# control). The reformat of the new docstrings (ruff format) moved the figure once more
+# on the same day: the recipe over the working tree then gave 10d98d62.
 PACKAGE_FILES_TODAY = 83
-PACKAGE_TREE_HASH_TODAY = "7e3e566108333c32624d76e2a26e85ad14db33dcf09e18503e37d9e8886f33a4"
+# Both changes together in the assembly branch. The recipe over the merged tree
+# gave 1959c326; its positive controls are 7e3e5661 over git archive of
+# 0dc70f17, the search half, and 10d98d62 over git archive of 65a17b38, the
+# model change. No file came or went in the merge, so the count stays at 83.
+PACKAGE_TREE_HASH_TODAY = "1959c326380fa247437f8d8662b09a1e4297e9b335ca201f9f0b9b89be0019e9"
 
 # The raw reading of the run, so that the constant above cannot drift away from
 # the file it was read out of.

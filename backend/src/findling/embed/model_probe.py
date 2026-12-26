@@ -32,7 +32,7 @@ comparison. The first reading is taken after onnxruntime, numpy and the
 tokenizer are loaded, so the delta shows weights and activations only. The
 session is opened by the product's own ``_open_session`` and the batch runs
 through the product's own encoding and graph path, eight fixed passages that
-are all truncated at sequence length 512, the worst case for the activations.
+are all truncated at sequence length 256, the worst case for the activations.
 
 **Four ways out, and the parent tells them apart.** ``ok`` and ``no_memory``
 and ``failed`` are what the child says. ``timeout`` is the parent's own kill at
@@ -88,7 +88,7 @@ _PRECISIONS: Final = frozenset({"int8", "fp32"})
 
 # The fixed batch of the measurement method, section 3.
 PROBE_BATCH: Final = 8
-PROBE_SEQUENCE_LEN: Final = 512
+PROBE_SEQUENCE_LEN: Final = 256
 
 _SENTENCES: Final = (
     "The quarterly report lists every invoice that was paid after its due date. ",

@@ -410,7 +410,7 @@ def engine_state() -> str:
     answered with a state and not with an instance, and no path below reads an
     artifact. That is not tidiness: the page polls every few seconds while it is
     open, so a question that loaded the engine would be the loading trigger of a
-    container nobody is searching on, and it would report the 118 MB it had just
+    container nobody is searching on, and it would report the 312 MB it had just
     spent itself (T-07-04).
 
     **The order of the answers is fixed, and it is not the order of the fields
@@ -538,7 +538,7 @@ def release_if_idle(ttl_seconds: int) -> bool:
     **The identity check is not theory** (T-14-20). The warm run of MEM-03 runs
     beside the unload task, so between reading the clock above and letting go
     below the holder can come to carry a different instance, and that one has
-    just paid for 118 MB of weights. Throwing away the load pair that was bought
+    just paid for 312 MB of weights. Throwing away the load pair that was bought
     a millisecond ago is exactly the cost this phase exists to avoid, so the
     holder is read a second time under :data:`_LOCK` and the release only
     happens when it is still the same object.

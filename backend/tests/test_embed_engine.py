@@ -467,7 +467,7 @@ def _flaky_session(monkeypatch: pytest.MonkeyPatch, attempts: dict[str, int]) ->
     """A session that throws on the first open and answers on every later one.
 
     MemoryError and not a made up exception: the container runs under a hard 2 GB
-    limit, the open pulls 118 MB of weights, and the load run of 2026-09-05
+    limit, the open pulls 312 MB of weights, and the load run of 2026-09-05
     measured memory.events max at 2796. This is the failure that really happens.
     """
     _stand_in(monkeypatch)
@@ -1063,7 +1063,7 @@ def test_release_if_idle_keeps_an_engine_that_worked_ten_seconds_ago(
     model_home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The whole point of an idle span: a container in the middle of a working
-    # day keeps its weights. Releasing here would pay the 118 MB back over and
+    # day keeps its weights. Releasing here would pay the 312 MB back over and
     # over and would be the incident of 2026-09-10 on a tick.
     clock = {"now": 1000.0}
     _pretend_a_model(model_home)
@@ -1123,7 +1123,7 @@ def test_release_if_idle_keeps_the_engine_a_warm_run_swapped_in(
 ) -> None:
     # The race that really counts (14-RESEARCH.md 5.3). The warm run of MEM-03
     # runs beside the unload task, so between reading the clock and letting go
-    # the holder can carry a different instance, and that one has just paid 118
+    # the holder can carry a different instance, and that one has just paid 312
     # MB. Driven here by letting the clock question itself do the swap, which is
     # the one moment ordering alone cannot guard against.
     clock = {"now": 1000.0}
@@ -1413,7 +1413,7 @@ def test_no_warm_run_is_wanted_without_a_request(
     model_home: Path, monkeypatch: pytest.MonkeyPatch, seconds: str
 ) -> None:
     # Phase 23, D-03: nothing is warmed at container start. A holder that exists
-    # and a model that lies there are not a reason to pay for 118 MB of weights
+    # and a model that lies there are not a reason to pay for 312 MB of weights
     # on a 4 GB box nobody is searching on; only a hybrid search asks.
     _pretend_a_model(model_home)
     _stand_in(monkeypatch)

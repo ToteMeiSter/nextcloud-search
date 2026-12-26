@@ -29,7 +29,7 @@ because the point is the fact and not a verdict:
 
 **Nothing real is touched.** The vectors are derived from a fixed seed with
 SHA-256 in counter mode, the same construction ``scripts/dev/build_corpus.py``
-uses and for the same reason: an int8 vector is 384 arbitrary bytes, so no text
+uses and for the same reason: an int8 vector is 768 arbitrary bytes, so no text
 has to exist for this probe to run. Nothing but numbers, paths and the sqlite
 error class is printed (T-02-14, T-06-05).
 
@@ -56,10 +56,10 @@ import sysconfig
 from dataclasses import dataclass
 from pathlib import Path
 
-# 384 is the dimension of intfloat/multilingual-e5-small and the width the
+# 768 is the dimension of granite-embedding-311m-multilingual-r2 and the width the
 # vector table of plan 06-04 is proposed with. The count is small on purpose:
 # this probe answers whether the query runs, never how fast it is.
-DIMENSIONS = 384
+DIMENSIONS = 768
 VECTOR_COUNT = 512
 NEIGHBOURS = 5
 SEED = "phase6-welle0"
