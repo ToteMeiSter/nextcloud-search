@@ -300,8 +300,16 @@ def test_the_pool_takes_the_first_token_and_not_the_mean(model_dir: Path, monkey
         def run(self, _outputs: list[str], feed: dict[str, Any]) -> list[Any]:
             ids = feed["input_ids"]
             ramp = numpy.arange(1, DIMENSIONS + 1, dtype=numpy.float32)[None, None, :]
-            steps = numpy.arange(1, int(ids.shape[1]) + 1, dtype=numpy.float32)[None, :, None]
-            return [(ramp * steps).astype(numpy.float32)]
+            # Position 0 carries the ramp, every other position a vector in a
+            # different direction (the ramp rolled by half its width). A
+            # per position scaling would not separate the two recipes: the mean
+            # over parallel vectors is parallel to them again, and after the L2
+            # normalisation both recipes would return the ramp.
+            other = numpy.roll(numpy.arange(1, DIMENSIONS + 1, dtype=numpy.float32), DIMENSIONS // 2)[None, None, :]
+            first = numpy.zeros((1, int(ids.shape[1]), DIMENSIONS), dtype=numpy.float32)
+            first[:, 0, :] = ramp
+            first[:, 1:, :] = other
+            return [first]
 
     def open_encoder(_directory: Path, *, sequence_len: int) -> FakeTokenizer:
         tokenizer = FakeTokenizer()
