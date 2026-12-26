@@ -3219,8 +3219,17 @@ PHP_TREE_HASH_TODAY = "bdef3ea91af541b13625ac97a9150b4f3ed07d8de760d54f6724f829b
 # the working tree gave 3660e2af; the recipe over git archive of v1.7.2 gave
 # 9af19b73 with 83 files (positive control). The PHP pair does not move: no
 # *.php file under php/ changed.
+#
+# Moved on 2026-12-26 by the review of the same Russian OCR change: config.py
+# no longer says that rus is also the tesseract name of a body language, a
+# sentence that named a pairing this branch does not carry (the body language
+# half is a separate change on top of this one). Comment only, no behavior. No
+# file came or went, so PACKAGE_FILES_TODAY stays at 83. The recipe over the
+# working tree gave 52ec65a8; the recipe over git archive of 65c6c50a, the
+# last commit before this change, gave 3660e2af with 83 files (positive
+# control). The PHP pair does not move: no *.php file under php/ changed.
 PACKAGE_FILES_TODAY = 83
-PACKAGE_TREE_HASH_TODAY = "3660e2af08cbadfd3b6ed9ad76f17a389434ac9ca21d96af996fbbeec26d847a"
+PACKAGE_TREE_HASH_TODAY = "52ec65a8b315721ead988027495e5582f0b77b022298d330b537046b746a1ce4"
 
 # The raw reading of the run, so that the constant above cannot drift away from
 # the file it was read out of.

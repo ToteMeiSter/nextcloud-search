@@ -115,9 +115,6 @@ und `rus`.
 
 Der Standard bleibt `deu+eng+fra`, aus demselben Grund wie oben. Eine Instanz
 mit russischen Scans setzt `FINDLING_OCR_LANGUAGES`, zum Beispiel `deu+rus`.
-`rus` ist zugleich der Tesseract-Name des Textsprachcodes `ru` (siehe
-`TESSERACT_NAME`); das Paar hält `backend/tests/test_ocr_languages.py` in
-beide Richtungen.
 
 Anders als bei Tschechisch gibt es hier noch keinen Bild-Beweis im CI-Schritt:
 die Erkennungsgenauigkeit auf gerenderten russischen Seiten ist nicht

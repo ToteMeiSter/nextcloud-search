@@ -501,9 +501,7 @@ OCR_DEFAULT_LANGUAGES = ("deu", "eng", "fra")
 # ces, its own apt line and its own build time check in backend/Dockerfile, and
 # only offered, because every additional traineddata costs every OCR page time
 # and memory. An instance with Russian scans sets FINDLING_OCR_LANGUAGES, for
-# example deu+rus. rus is also the tesseract name of the body language ru (see
-# TESSERACT_NAME below); that pairing is held by
-# backend/tests/test_ocr_languages.py in both directions.
+# example deu+rus.
 #
 # This set is maintained together with the apt block in backend/Dockerfile, and
 # backend/tests/test_ocr_languages.py compares the two in both directions (as
